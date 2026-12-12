@@ -1,0 +1,538 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+:root{font-family:'DM Sans',system-ui,sans-serif;color:#f8f6ff;background:#100d20;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh;overflow:hidden;background:#100d20}
+button,input,textarea,select{font:inherit}button{cursor:pointer}
+.desktop{height:100vh;width:100%;position:relative;overflow:hidden;background:radial-gradient(ellipse at 18% 18%,#6539a9 0,transparent 34%),radial-gradient(ellipse at 82% 78%,#244c83 0,transparent 38%),linear-gradient(135deg,#17112d,#0c1022 70%);transition:background .3s}
+body[data-wallpaper="ocean"] .desktop{background:radial-gradient(ellipse at 15% 20%,#147f9c,transparent 38%),radial-gradient(ellipse at 80% 75%,#2545a0,transparent 42%),linear-gradient(135deg,#071d32,#0b1027)}
+body[data-wallpaper="sunset"] .desktop{background:radial-gradient(ellipse at 18% 18%,#bd5b9c,transparent 38%),radial-gradient(ellipse at 82% 75%,#d47c44,transparent 40%),linear-gradient(135deg,#291536,#111126)}
+body[data-theme="light"] .desktop{color:#211b34;background:radial-gradient(ellipse at 18% 18%,#c9a9ff,transparent 38%),radial-gradient(ellipse at 82% 75%,#a7d7f4,transparent 40%),linear-gradient(135deg,#e9e2ff,#dcecff)}
+.desktop-top{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#0b0917a8;border-bottom:1px solid #ffffff12;backdrop-filter:blur(20px);color:#fff;position:relative;z-index:5}
+.brand{font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:9px}.brand-mark{width:25px;height:25px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,#bd8aff,#7048d8);box-shadow:0 3px 15px #9a65ff66}
+.top-right{display:flex;align-items:center;gap:16px;font-size:12px;color:#e8e1ff}.top-power{border:0;background:#ffffff16;color:white;border-radius:8px;width:28px;height:28px}
+.desktop-icons{position:absolute;top:70px;left:22px;display:grid;grid-template-columns:repeat(2,82px);gap:17px 12px;z-index:1}
+.desktop-icon{display:flex;flex-direction:column;align-items:center;gap:7px;background:transparent;border:1px solid transparent;color:#fff;padding:8px 4px;border-radius:12px;text-shadow:0 1px 5px #0008}
+.desktop-icon:hover{background:#ffffff1a;border-color:#ffffff20}.desktop-icon span{font-size:30px;filter:drop-shadow(0 5px 8px #0005)}.desktop-icon small{font-size:11px}
+body[data-theme="light"] .desktop-icon{color:#241b3d;text-shadow:none}
+.dock-wrap{position:absolute;bottom:17px;left:0;right:0;display:flex;justify-content:center;z-index:20;pointer-events:none}
+.dock{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #ffffff27;background:#171326b8;backdrop-filter:blur(24px);border-radius:20px;box-shadow:0 12px 45px #0005}
+.dock-app{width:47px;height:47px;border:0;border-radius:13px;background:#ffffff0d;font-size:25px;transition:transform .16s,background .16s}.dock-app:hover{transform:translateY(-7px) scale(1.08);background:#ffffff20}.dock-separator{height:30px;width:1px;background:#ffffff35;margin:0 3px}
+.start-button{font-size:19px;color:#e9dfff}
+.window{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:min(610px,calc(100vw - 32px));height:min(440px,calc(100vh - 135px));min-height:260px;background:#171426ed;border:1px solid #ffffff25;border-radius:16px;box-shadow:0 24px 80px #0008;overflow:hidden;backdrop-filter:blur(25px);display:flex;flex-direction:column;z-index:10}
+.window.active{border-color:#b78aff88;box-shadow:0 25px 85px #0009,0 0 0 1px #b78aff22}
+.window-titlebar{height:46px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 16px;background:#ffffff08;border-bottom:1px solid #ffffff12;cursor:grab;touch-action:none}.window-titlebar:active{cursor:grabbing}
+.window-title{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700}.window-title span{font-size:17px}.window-controls{display:flex;gap:7px}.window-controls button{width:27px;height:25px;border:0;border-radius:7px;color:#eee;background:#ffffff12;font-size:17px;line-height:1}.window-controls button:last-child:hover{background:#e0526c}
+.window-content{flex:1;min-height:0;overflow:auto;color:#f5f1ff}
+.app-pad{padding:22px;height:100%}.app-intro h2{margin:0 0 5px;font-size:21px}.app-intro p{margin:0 0 22px;color:#aaa2bd;font-size:12px}.app-pad textarea{width:100%;height:220px;resize:none;background:#0d0b18;border:1px solid #ffffff1c;border-radius:12px;padding:14px;color:#f8f5ff;outline:none}.app-pad textarea:focus,input:focus,select:focus{border-color:#a77aff;box-shadow:0 0 0 3px #a77aff20}.subtle-line,.hint{font-size:11px;color:#8f879f;margin-top:10px}
+.calculator{max-width:330px;margin:18px auto;padding:10px}.calc-display{height:76px;background:#0d0b18;border:1px solid #ffffff16;border-radius:12px;margin-bottom:12px;padding:17px;text-align:right;font-size:27px;overflow:hidden;color:#fff}
+.calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.calc-key{height:48px;border:1px solid #ffffff12;border-radius:10px;background:#ffffff0d;color:#fff;font-size:17px}.calc-key:hover{background:#ffffff20}.calc-key.operator{background:#784bd0}.calc-key.clear{background:#a63d66}.calc-key[data-key="0"]{grid-column:span 2}
+.file-add,.browser-form{display:flex;gap:8px}.file-add input,.browser-form input{flex:1;min-width:0;background:#0d0b18;border:1px solid #ffffff20;border-radius:9px;padding:11px;color:#fff;outline:none}.file-add button,.browser-form button,.file-row button{background:#8759df;color:#fff;border:0;border-radius:9px;padding:0 14px;font-size:12px;font-weight:700}
+.file-list{margin-top:16px;display:grid;gap:8px}.file-row{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:9px;background:#ffffff0b;font-size:13px}.file-row button{padding:7px 10px;background:#ffffff18}.empty-state{padding:25px;text-align:center;color:#aaa2bd;font-size:12px;border:1px dashed #ffffff25;border-radius:10px}
+.browser-info{margin:28px auto;text-align:center;color:#aaa2bd}.browser-orb{font-size:42px}.browser-info h3{color:#fff;margin:10px 0 5px}.browser-info p{font-size:12px}
+.setting-label{font-size:11px;text-transform:uppercase;letter-spacing:1.3px;color:#a89cbd;margin:22px 0 8px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid #ffffff12}.setting-row b{display:block;font-size:13px}.setting-row small{display:block;color:#a59bb5;font-size:11px;margin-top:4px}.setting-row select{background:#28213a;color:#fff;border:1px solid #ffffff22;border-radius:8px;padding:8px}
+.danger-button{border:1px solid #e45b6c66;background:#a9364b33;color:#ffb5bd;border-radius:8px;padding:8px 12px;font-size:11px}
+.about-screen{height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center}.about-logo{height:68px;width:68px;display:grid;place-items:center;border-radius:22px;background:linear-gradient(135deg,#c59aff,#6842d2);font-size:40px;font-weight:800;box-shadow:0 12px 35px #8b5be966}.about-screen h2{margin:15px 0 2px;font-size:25px}.about-screen p{margin:4px;color:#a99fbb;font-size:12px}.about-tag{margin-top:15px;padding:7px 12px;border-radius:20px;background:#ffffff0d;color:#c9b0ff;font-size:11px}
+.start-menu{position:absolute;z-index:30;bottom:88px;left:50%;transform:translateX(-50%);width:min(390px,calc(100vw - 24px));padding:19px;border:1px solid #ffffff25;border-radius:18px;background:#171326ed;backdrop-filter:blur(28px);box-shadow:0 20px 70px #0008;color:#fff}.hidden{display:none!important}.start-heading{font-size:18px;font-weight:800;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.start-heading span{font-size:11px;color:#a99fbb;font-weight:500}.start-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.start-grid button{border:1px solid transparent;background:#ffffff09;color:#fff;border-radius:11px;padding:13px 5px;display:flex;flex-direction:column;align-items:center;gap:7px}.start-grid button:hover{background:#ffffff18;border-color:#ffffff20}.start-grid b{font-size:25px}.start-grid span{font-size:11px}.start-footer{border-top:1px solid #ffffff18;margin-top:15px;padding-top:12px;display:flex;justify-content:space-between;color:#a99fbb;font-size:11px}.start-footer button{border:0;border-radius:8px;background:#ffffff12;color:#fff}
+.toast{position:absolute;z-index:50;bottom:92px;left:50%;transform:translate(-50%,15px);opacity:0;pointer-events:none;background:#211a34;border:1px solid #ffffff25;border-radius:10px;padding:10px 15px;font-size:12px;transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}
+body[data-theme="light"] .window,body[data-theme="light"] .start-menu{background:#f8f5ffed;color:#211b34;border-color:#ffffffa8}body[data-theme="light"] .window-content{color:#211b34}body[data-theme="light"] .app-intro p,body[data-theme="light"] .setting-row small,body[data-theme="light"] .hint{color:#756b88}body[data-theme="light"] .app-pad textarea,body[data-theme="light"] .calc-display,body[data-theme="light"] .file-add input,body[data-theme="light"] .browser-form input{background:#fff;color:#211b34;border-color:#d8cde9}body[data-theme="light"] .calc-key{color:#211b34;background:#eee8f8}body[data-theme="light"] .browser-info h3{color:#211b34}body[data-theme="light"] .start-grid button{color:#211b34}body[data-theme="light"] .dock{background:#f8f5ffb8;border-color:#fff}body[data-theme="light"] .dock-app{background:#e6ddf5}body[data-theme="light"] .setting-row select{background:#fff;color:#211b34}
+@media(max-width:600px){.desktop-icons{grid-template-columns:repeat(2,65px);left:8px;top:60px}.desktop-icon span{font-size:25px}.window{top:48%;height:min(470px,calc(100vh - 125px));width:calc(100vw - 18px)}.dock{gap:5px;padding:7px 9px}.dock-app{width:40px;height:40px;font-size:22px}.app-pad{padding:17px}.top-right{gap:8px}}
+/* ===== JuliOS Advanced Settings ===== */
+
+.settings-section {
+  margin-top: 24px;
+}
+
+.settings-section-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  color: #a89cbd;
+  margin-bottom: 12px;
+}
+
+.settings-card {
+  background: #ffffff09;
+  border: 1px solid #ffffff15;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+
+.settings-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-card p {
+  color: #a59bb5;
+  font-size: 11px;
+  margin: 5px 0 0;
+}
+
+.settings-input {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid #ffffff22;
+  background: #0d0b18;
+  color: white;
+  outline: none;
+}
+
+.accent-colors {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.accent-color {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  outline: 1px solid #ffffff35;
+}
+
+.accent-color.selected {
+  outline: 2px solid white;
+  transform: scale(1.12);
+}
+
+.storage-bar {
+  height: 8px;
+  background: #ffffff15;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+
+.storage-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #8759df, #bd8aff);
+  border-radius: 20px;
+  transition: width .3s;
+}
+
+body[data-theme="light"] .settings-card {
+  background: #ffffffaa;
+  border-color: #ded5eb;
+}
+
+body[data-theme="light"] .settings-input {
+  background: white;
+  color: #211b34;
+  border-color: #d8cde9;
+}
+/* JuliOS settings improvements */
+
+.settings-action {
+  margin-top: 12px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--accent, #9b70ed);
+  color: white;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.settings-action:hover {
+  filter: brightness(1.12);
+}
+
+.calc-key.operator,
+.file-add button,
+.browser-form button {
+  background: var(--accent, #8759df);
+}
+
+.window.active {
+  border-color: color-mix(in srgb, var(--accent, #9b70ed) 55%, transparent);
+}
+
+body[data-wallpaper="forest"] .desktop {
+  background:
+    radial-gradient(ellipse at 18% 18%, #25875d, transparent 38%),
+    radial-gradient(ellipse at 82% 75%, #356c42, transparent 40%),
+    linear-gradient(135deg, #102b21, #101b24);
+}
+
+.accent-color {
+  transition: transform .2s, outline .2s;
+}
+
+.settings-card select {
+  max-width: 150px;
+}
+
+.settings-section {
+  margin-top: 24px;
+}
+
+.settings-card {
+  margin-bottom: 10px;
+}
+
+/* ===== JuliOS funktioner och layout ===== */
+
+/* Maximerade fönster */
+.window.maximized {
+  position: fixed !important;
+  inset: 58px 14px 82px !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  transform: none !important;
+  border-radius: 13px;
+}
+
+/* Fönster och innehåll */
+.window {
+  isolation: isolate;
+}
+
+.window-content {
+  position: relative;
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+
+.window-content input,
+.window-content textarea,
+.window-content select,
+.window-content button {
+  pointer-events: auto;
+}
+
+.window-content input,
+.window-content textarea,
+.window-content select {
+  max-width: 100%;
+}
+
+/* Filhanteraren */
+.file-add {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.file-add input {
+  min-height: 40px;
+}
+
+.file-add button,
+.file-row button,
+.file-open {
+  min-height: 34px;
+  transition: filter .15s, transform .15s;
+}
+
+.file-add button:hover,
+.file-row button:hover,
+.file-open:hover {
+  filter: brightness(1.2);
+}
+
+.file-list {
+  width: 100%;
+}
+
+.file-row {
+  min-width: 0;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.file-row > * {
+  min-width: 0;
+}
+
+.file-row button {
+  flex-shrink: 0;
+}
+
+/* Webbläsaren */
+.browser-form {
+  width: 100%;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.browser-form input {
+  min-height: 40px;
+}
+
+.browser-form button {
+  min-height: 40px;
+}
+
+.window-content iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  border: 0;
+  border-radius: 9px;
+  background: white;
+}
+
+.browser-info {
+  padding: 15px;
+}
+
+/* Inställningar och formulär */
+.settings-input,
+.setting-row select {
+  min-height: 38px;
+}
+
+.settings-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-card button,
+.settings-action,
+.danger-button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent, #a77aff);
+  outline-offset: 2px;
+}
+
+/* Anteckningar */
+.app-pad textarea {
+  display: block;
+  min-height: 180px;
+  resize: vertical;
+  line-height: 1.6;
+  user-select: text;
+}
+
+/* Ljusare tema */
+body[data-theme="light"] .file-row {
+  background: #eae3f5;
+  color: #211b34;
+}
+
+body[data-theme="light"] .file-row button {
+  background: #d9cbed;
+  color: #211b34;
+}
+
+/* Mobil */
+@media (max-width: 600px) {
+  .window.maximized {
+    inset: 52px 7px 70px !important;
+  }
+
+  .file-add button,
+  .browser-form button {
+    padding: 0 11px;
+  }
+
+  .file-row {
+    padding: 9px;
+  }
+}
+
+/* JuliOS 1.3: Calendar, To-do and Gallery */
+
+.new-app-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 18px 0;
+  align-items: center;
+}
+
+.new-app-form input:not([type="checkbox"]) {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid rgba(160,150,200,.25);
+  border-radius: 11px;
+  background: rgba(120,110,160,.10);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.new-app-form input:focus {
+  border-color: var(--accent, #9b70ed);
+}
+
+.new-app-form button,
+.new-app-item > button,
+.gallery-item button,
+.gallery-upload {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 13px;
+  background: var(--accent, #9b70ed);
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+.app-subheading {
+  margin: 22px 0 10px;
+  font-size: 15px;
+}
+
+.new-app-list {
+  display: grid;
+  gap: 9px;
+}
+
+.new-app-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(160,150,200,.18);
+  border-radius: 12px;
+  background: rgba(120,110,160,.08);
+}
+
+.new-app-item > div {
+  display: grid;
+  gap: 4px;
+}
+
+.new-app-item small {
+  opacity: .65;
+}
+
+.new-app-item > button,
+.gallery-item button {
+  padding: 6px 10px;
+  background: rgba(220,80,100,.85);
+}
+
+.new-app-item label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.new-app-item label span {
+  overflow-wrap: anywhere;
+}
+
+.new-app-item input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent, #9b70ed);
+}
+
+.task-done label span {
+  opacity: .55;
+  text-decoration: line-through;
+}
+
+.gallery-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0 18px;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 13px;
+}
+
+.gallery-item {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(160,150,200,.2);
+  border-radius: 13px;
+  background: rgba(120,110,160,.08);
+}
+
+.gallery-item img {
+  display: block;
+  width: 100%;
+  height: 125px;
+  object-fit: cover;
+  background: rgba(100,100,120,.15);
+}
+
+.gallery-item > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 8px;
+}
+
+.gallery-item small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gallery-item button {
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+@media (max-width: 560px) {
+  .new-app-form {
+    align-items: stretch;
+  }
+
+  .new-app-form input:not([type="checkbox"]),
+  .new-app-form button {
+    width: 100%;
+  }
+
+  .gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Fönstren ligger under docken och startmenyn */
+#window-layer{position:absolute;inset:0;z-index:10;pointer-events:none}
+.window{pointer-events:auto}
+
+/* App Store */
+.store-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;border-radius:14px;background:var(--accent,#9b70ed);color:#fff;margin-bottom:14px}
+.store-banner h2{margin:4px 0}.store-banner p{margin:0;font-size:12px}.store-banner-icon{font-size:44px}
+.store-search{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #9995;background:transparent;color:inherit}
+.store-categories{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.store-app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.store-card{padding:12px;border:1px solid #9994;border-radius:12px}.store-card h3{margin:6px 0 2px}.store-card p{font-size:12px;margin:0 0 6px}.store-card-icon{font-size:30px}
+.store-card-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.app-store button{border:1px solid #9995;border-radius:8px;padding:6px 10px;background:transparent;color:inherit}
+.app-store .store-category.selected,.app-store .store-install,.app-store .store-open{background:var(--accent,#9b70ed);color:#fff}
+.store-installed,.store-mini-panel{margin-top:14px}.store-mini-panel{padding:14px;border:1px solid #9995;border-radius:12px}
+.store-mini-heading{display:flex;justify-content:space-between;align-items:center}
+.store-mini-clock{font-size:34px;margin-bottom:10px}
+.store-color-grid{display:flex;flex-wrap:wrap;gap:8px}.app-store .store-color{width:38px;height:38px}
+
+/* Textredigeraren */
+.editor{display:flex;flex-direction:column;height:100%;padding:12px;gap:10px}
+.editor-bar{display:flex;align-items:center;gap:12px;font-size:12px}
+.editor-bar .settings-action{margin:0}
+.editor-status{opacity:.7}
+.editor-text{flex:1;min-height:0;width:100%;resize:none;padding:14px;border-radius:12px;border:1px solid #9995;background:#0d0b18;color:#f8f5ff;font:14px/1.6 Consolas,monospace;outline:none}
+body[data-theme="light"] .editor-text{background:#fff;color:#211b34}
+
+.install-button{border:0;border-radius:8px;padding:6px 12px;background:var(--accent,#9b70ed);color:#fff;font-weight:700}
