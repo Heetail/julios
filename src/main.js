@@ -466,7 +466,7 @@ function renderApp(id) {
     <div class="about-screen">
       <img class="about-logo" src="./icon.svg" alt="JuliOS">
       <h2>JuliOS</h2>
-      <p>Version ${escapeHtml(document.body.dataset.version || '1.3.0')}</p>
+      <p>Version <span class="app-version">${escapeHtml(document.body.dataset.version || '1.3.0')}</span></p>
       <p>Ett litet skrivbord. Stora möjligheter.</p>
       <div class="about-tag">Made for your desktop ✦</div>
     </div>

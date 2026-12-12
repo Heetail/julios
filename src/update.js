@@ -38,6 +38,7 @@ export function initUpdateNotice() {
   bridge.onStatus(show);
   bridge.check().then(status => {
     document.body.dataset.version = status.current;
+    document.querySelectorAll('.app-version').forEach(element => { element.textContent = status.current; });
     show(status);
   });
 }
