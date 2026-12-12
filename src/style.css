@@ -535,4 +535,4 @@ body[data-theme="light"] .file-row button {
 .editor-text{flex:1;min-height:0;width:100%;resize:none;padding:14px;border-radius:12px;border:1px solid #9995;background:#0d0b18;color:#f8f5ff;font:14px/1.6 Consolas,monospace;outline:none}
 body[data-theme="light"] .editor-text{background:#fff;color:#211b34}
 
-.install-button{border:0;border-radius:8px;padding:6px 12px;background:var(--accent,#9b70ed);color:#fff;font-weight:700}
+.install-button{text-decoration:none;border:0;border-radius:8px;padding:6px 12px;background:var(--accent,#9b70ed);color:#fff;font-weight:700}

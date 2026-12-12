@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, shell, dialog } = require('electron');
 const path = require('node:path');
 
 function createWindow() {
@@ -22,6 +22,18 @@ function createWindow() {
   } else {
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   }
+
+  // Fråga innan programmet stängs med osparade ändringar.
+  win.webContents.on('will-prevent-unload', event => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'question',
+      buttons: ['Stäng ändå', 'Avbryt'],
+      defaultId: 1,
+      cancelId: 1,
+      message: 'Det finns osparade ändringar.'
+    });
+    if (choice === 0) event.preventDefault();
+  });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) shell.openExternal(url);

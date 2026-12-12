@@ -5,6 +5,8 @@ import { renderAppStore, wireAppStoreEvents } from './appstore.js';
 
 const app = document.querySelector('#app');
 
+const DOWNLOAD_URL = 'https://github.com/Heetail/julios/releases/latest/download/JuliOS-Setup.exe';
+
 const icons = {
   files: '📁',
   notes: '📝',
@@ -144,7 +146,7 @@ function renderShell() {
           <span class="brand-mark">J</span> JuliOS
         </div>
         <div class="top-right">
-          <button class="install-button hidden" id="install-app" type="button">⬇ Installera</button>
+          ${navigator.userAgent.includes('Electron') ? '' : `<a class="install-button" href="${DOWNLOAD_URL}">⬇ Ladda ned JuliOS för Windows</a>`}
           <span id="date-time"></span>
           <button class="top-power" id="close-all">⏻</button>
         </div>
@@ -1067,24 +1069,6 @@ function onGlobalKey(event) {
 
 document.addEventListener('keydown', onGlobalKey);
 
-// Installera JuliOS som app. Webbläsaren säger till när det går.
-let installPrompt = null;
-
-function showInstallButton() {
-  document.querySelector('#install-app')?.classList.toggle('hidden', !installPrompt);
-}
-
-window.addEventListener('beforeinstallprompt', event => {
-  event.preventDefault();
-  installPrompt = event;
-  showInstallButton();
-});
-
-window.addEventListener('appinstalled', () => {
-  installPrompt = null;
-  showInstallButton();
-});
-
 // Varna om fliken stängs med osparade ändringar.
 window.addEventListener('beforeunload', event => {
   if (document.querySelector('.window.dirty')) event.preventDefault();
@@ -1098,14 +1082,6 @@ window.addEventListener('julios-theme', event => {
 });
 
 renderShell();
-showInstallButton();
-document.querySelector('#install-app').addEventListener('click', async () => {
-  if (!installPrompt) return;
-  const prompt = installPrompt;
-  installPrompt = null;
-  await prompt.prompt();
-  showInstallButton();
-});
 initTerminal();
 openApp('about');
 

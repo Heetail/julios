@@ -1,6 +1,6 @@
 {
   "name": "julios",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "private": true,
   "description": "JuliOS - ett litet webbaserat skrivbord som kan installeras och paketeras för Windows",
   "main": "electron/main.cjs",
@@ -21,9 +21,20 @@
   "build": {
     "appId": "se.julios.desktop",
     "productName": "JuliOS",
-    "directories": { "output": "release" },
-    "files": ["dist/**/*", "electron/**/*", "package.json"],
-    "win": { "target": ["nsis"] },
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "JuliOS-Setup.exe"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
