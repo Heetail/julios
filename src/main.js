@@ -146,7 +146,6 @@ function renderShell() {
           <span class="brand-mark">J</span> JuliOS
         </div>
         <div class="top-right">
-          ${navigator.userAgent.includes('Electron') ? '' : `<a class="install-button" href="${DOWNLOAD_URL}">⬇ Ladda ned JuliOS för Windows</a>`}
           <span id="date-time"></span>
           <button class="top-power" id="close-all">⏻</button>
         </div>
@@ -1067,7 +1066,6 @@ function onGlobalKey(event) {
   }
 }
 
-document.addEventListener('keydown', onGlobalKey);
 
 // Varna om fliken stängs med osparade ändringar.
 window.addEventListener('beforeunload', event => {
@@ -1081,9 +1079,30 @@ window.addEventListener('julios-theme', event => {
   refreshApp('settings');
 });
 
-renderShell();
-initTerminal();
-openApp('about');
+// Hemsidan visar bara nedladdningen. JuliOS startar i datorappen
+// (och med "npm run dev", så att du kan utveckla i webbläsaren).
+function renderDownloadPage() {
+  app.innerHTML = `
+    <main class="desktop">
+      <div class="about-screen">
+        <div class="about-logo">J</div>
+        <h2>JuliOS</h2>
+        <p>Ett litet skrivbord. Stora möjligheter.</p>
+        <a class="install-button download-big" href="${DOWNLOAD_URL}">⬇ Ladda ned JuliOS för Windows</a>
+        <p>Öppna filen när den har laddats ned och följ stegen.</p>
+      </div>
+    </main>
+  `;
+}
+
+if (import.meta.env.PROD && !navigator.userAgent.includes('Electron')) {
+  renderDownloadPage();
+} else {
+  document.addEventListener('keydown', onGlobalKey);
+  renderShell();
+  initTerminal();
+  openApp('about');
+}
 
 // Service worker används bara i produktionsversionen.
 if ('serviceWorker' in navigator) {
