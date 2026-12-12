@@ -1,5 +1,6 @@
 
 import './style.css';
+import { initUpdateNotice } from './update.js';
 import { initTerminal } from './terminal.js';
 import { renderAppStore, wireAppStoreEvents } from './appstore.js';
 
@@ -465,7 +466,7 @@ function renderApp(id) {
     <div class="about-screen">
       <img class="about-logo" src="./icon.svg" alt="JuliOS">
       <h2>JuliOS</h2>
-      <p>Version 1.3.0</p>
+      <p>Version ${escapeHtml(document.body.dataset.version || '1.3.0')}</p>
       <p>Ett litet skrivbord. Stora möjligheter.</p>
       <div class="about-tag">Made for your desktop ✦</div>
     </div>
@@ -1102,6 +1103,7 @@ if (import.meta.env.PROD && !navigator.userAgent.includes('Electron')) {
   renderShell();
   initTerminal();
   openApp('about');
+  initUpdateNotice();
 }
 
 // Service worker används bara i produktionsversionen.

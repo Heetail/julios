@@ -40,6 +40,14 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Heetail",
+      "repo": "julios"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
   }
 }

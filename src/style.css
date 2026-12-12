@@ -539,3 +539,7 @@ body[data-theme="light"] .editor-text{background:#fff;color:#211b34}
 .download-big{margin:22px 0 10px;padding:14px 22px;font-size:16px;border-radius:12px}
 /* Ny ikon */
 .brand-mark,.about-logo{background:none;box-shadow:none}
+/* Uppdateringsruta */
+.update-box{position:fixed;top:60px;right:16px;z-index:10000;display:flex;align-items:center;flex-wrap:wrap;gap:10px;max-width:calc(100vw - 32px);padding:12px 14px;border-radius:12px;background:#211a34;color:#fff;border:1px solid #ffffff30;box-shadow:0 12px 40px #0007;font-size:13px}
+.update-box button{border:0;border-radius:8px;padding:7px 12px;background:#ffffff18;color:#fff;font-weight:700}
+.update-box .update-now{background:var(--accent,#9b70ed)}

@@ -1,5 +1,6 @@
 const { app, BrowserWindow, shell, dialog } = require('electron');
 const path = require('node:path');
+const { initUpdater } = require('./updater.cjs');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -13,7 +14,8 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs')
     }
   });
 
@@ -42,6 +44,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  initUpdater();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
