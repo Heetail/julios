@@ -143,7 +143,7 @@ function renderShell() {
     <main class="desktop">
       <div class="desktop-top">
         <div class="brand">
-          <span class="brand-mark">J</span> JuliOS
+          <img class="brand-mark" src="./icon.svg" alt=""> JuliOS
         </div>
         <div class="top-right">
           <span id="date-time"></span>
@@ -463,7 +463,7 @@ function renderApp(id) {
 
   return `
     <div class="about-screen">
-      <div class="about-logo">J</div>
+      <img class="about-logo" src="./icon.svg" alt="JuliOS">
       <h2>JuliOS</h2>
       <p>Version 1.3.0</p>
       <p>Ett litet skrivbord. Stora möjligheter.</p>
@@ -1085,7 +1085,7 @@ function renderDownloadPage() {
   app.innerHTML = `
     <main class="desktop">
       <div class="about-screen">
-        <div class="about-logo">J</div>
+        <img class="about-logo" src="./icon.svg" alt="JuliOS">
         <h2>JuliOS</h2>
         <p>Ett litet skrivbord. Stora möjligheter.</p>
         <a class="install-button download-big" href="${DOWNLOAD_URL}">⬇ Ladda ned JuliOS för Windows</a>

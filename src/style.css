@@ -537,3 +537,5 @@ body[data-theme="light"] .editor-text{background:#fff;color:#211b34}
 
 .install-button{text-decoration:none;border:0;border-radius:8px;padding:6px 12px;background:var(--accent,#9b70ed);color:#fff;font-weight:700}
 .download-big{margin:22px 0 10px;padding:14px 22px;font-size:16px;border-radius:12px}
+/* Ny ikon */
+.brand-mark,.about-logo{background:none;box-shadow:none}
