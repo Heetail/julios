@@ -49,6 +49,7 @@
     }
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "@supabase/supabase-js": "^2.91.0"
   }
 }
