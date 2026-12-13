@@ -1,7 +1,7 @@
 // Alla ljud skapas i koden, så inga ljudfiler behövs.
 export function createSound() {
   const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return { setVolume() {}, shot() {}, step() {}, reload() {}, hit() {}, beep() {}, boom() {}, resume() {}, close() {} };
+  if (!Audio) return { setVolume() {}, shot() {}, step() {}, reload() {}, hit() {}, beep() {}, boom() {}, toss() {}, knife() {}, resume() {}, close() {} };
 
   const ctx = new Audio();
   const master = ctx.createGain();
@@ -54,6 +54,8 @@ export function createSound() {
     hit(head) { tone(0.25, 0.08, head ? 1800 : 900); },
     beep() { tone(0.2, 0.09, 1200); },
     boom() { burst(1.4, 1.6, 500); tone(1.2, 1.2, 100, 25); },
+    toss() { burst(0.35, 0.12, 1800); tone(0.16, 0.12, 420, 180); },
+    knife() { burst(0.22, 0.1, 2600); },
     resume() { ctx.resume(); },
     close() { ctx.close(); }
   };

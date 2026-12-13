@@ -71,11 +71,32 @@ export function startStrike(root) {
 
   const gun = new THREE.Group();
   const weapons = Object.fromEntries(Object.keys(WEAPONS).map(id => [id, createViewWeapon(id)]));
+  const knifeView = new THREE.Group();
+  const knifeMaterial = new THREE.MeshStandardMaterial({ color: '#b8c2c8', metalness: 0.85, roughness: 0.24 });
+  const gripMaterial = new THREE.MeshStandardMaterial({ color: '#252a2c', roughness: 0.78 });
+  const knifeBlade = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.3, 5), knifeMaterial);
+  knifeBlade.rotation.x = -Math.PI / 2;
+  knifeBlade.position.set(0, 0, -0.5);
+  knifeView.add(knifeBlade);
+  const knifeGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.2, 8), gripMaterial);
+  knifeGrip.rotation.x = Math.PI / 2;
+  knifeGrip.position.set(0, -0.012, -0.27);
+  knifeView.add(knifeGrip);
+  knifeView.position.set(0.23, -0.18, -0.48);
+  const grenadeView = new THREE.Group();
+  const heldGrenade = new THREE.Mesh(
+    new THREE.SphereGeometry(0.105, 12, 10),
+    new THREE.MeshStandardMaterial({ color: '#526b3a', roughness: 0.6, metalness: 0.3 })
+  );
+  const grenadeBand = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.012, 6, 16), gripMaterial);
+  grenadeBand.rotation.x = Math.PI / 2;
+  grenadeView.add(heldGrenade, grenadeBand);
+  grenadeView.position.set(0.22, -0.2, -0.48);
   const flash = createFlash();
   const flashLight = new THREE.PointLight('#ffb347', 0, 9);
   const fill = new THREE.PointLight('#fff1dd', 0.35, 1.8);
   fill.position.set(-0.4, 0.3, -0.2);
-  gun.add(...Object.values(weapons), flash, flashLight);
+  gun.add(...Object.values(weapons), knifeView, grenadeView, flash, flashLight);
   camera.add(gun, fill);
   scene.add(camera);
   const dress = () => Object.entries(weapons).forEach(([id, model]) => applySkin(model, SKINS.find(s => s.id === inventory.equipped[id])));
@@ -88,7 +109,7 @@ export function startStrike(root) {
   scene.add(dustCloud);
 
   // Spårljus, träffmärken och hylsor
-  const effects = [], holes = [];
+  const effects = [], holes = [], grenadeModels = new Map();
   const holeMaterial = new THREE.MeshBasicMaterial({ color: '#241a10' });
   const brass = new THREE.MeshStandardMaterial({ color: '#d8a640', metalness: 0.95, roughness: 0.25 });
   const shellShape = new THREE.CylinderGeometry(0.011, 0.011, 0.045, 10);
@@ -139,7 +160,7 @@ export function startStrike(root) {
   let match = null, mode = null, myId = 0, link = null, lobby = null;
   let tab = 'play', level = 'medium', status = '', opening = 0;
   let yaw = 0, pitch = 0, round = 0, firing = false, scoped = false, aiming = false, locked = false, shopOpen = false;
-  let cooldown = 0, recoil = 0, kick = 0, spin = 0, aim = 0, bob = 0, stride = 0, moved = false, flashTime = 0;
+  let cooldown = 0, recoil = 0, kick = 0, spin = 0, aim = 0, bob = 0, stride = 0, moved = false, flashTime = 0, knifeSwing = 0, jumpPending = false;
   let health = 100, hurt = 0, beep = 0, reloading = false, planted = false, sendTimer = 0, snapTimer = 0;
   let paidKills = 0, paidRound = 0, resultShown = false, models = [], shopKey = '';
   const keys = new Set();
@@ -410,7 +431,12 @@ export function startStrike(root) {
   });
 
   // ---------- Styrning ----------
-  const SHOP_KEYS = [...Object.keys(WEAPONS), 'armor'];
+  const SHOP_KEYS = [...Object.keys(WEAPONS), 'armor', 'grenade'];
+  const equip = item => {
+    scoped = aiming = false;
+    perform({ type: 'equip', item });
+    if (mode === 'guest' && (item !== 'grenade' || me().grenades > 0)) me().selected = item;
+  };
   const onLock = () => {
     locked = document.pointerLockElement === canvas;
     if (!locked && !shopOpen && match && match.phase !== 'over' && !menuOpen()) {
@@ -431,8 +457,8 @@ export function startStrike(root) {
     event.preventDefault();
     if (event.button === 0) { firing = true; shoot(); }
     if (event.button === 2) {
-      if (me().weapon === 'sniper') scoped = !scoped;
-      else aiming = true;
+      if (me().selected === 'gun' && me().weapon === 'sniper') scoped = !scoped;
+      else if (me().selected === 'gun') aiming = true;
     }
   };
   const onUp = event => { if (event.button === 2) aiming = false; else firing = false; };
@@ -450,10 +476,16 @@ export function startStrike(root) {
     event.stopPropagation();
     if (event.type === 'keyup') { keys.delete(event.code); return; }
     keys.add(event.code);
+    if (event.repeat) return;
     const item = SHOP_KEYS[Number(event.key) - 1];
     if (item && match.phase === 'buy') purchase(item);
     if (event.code === 'KeyB') openShop();
     if (event.code === 'KeyR') perform({ type: 'reload' });
+    if (event.code === 'Space') jumpPending = true;
+    if (event.code === 'Digit1' && match.phase !== 'buy') equip('gun');
+    if (event.code === 'Digit2' && match.phase !== 'buy') equip('knife');
+    if (event.code === 'Digit3' && match.phase !== 'buy') equip('grenade');
+    if (event.code === 'KeyG') throwGrenade();
   };
   const listeners = [['pointerlockchange', onLock], ['mousemove', onMouse], ['mousedown', onDown], ['mouseup', onUp], ['keydown', onKey], ['keyup', onKey]];
   listeners.forEach(([name, handler]) => document.addEventListener(name, handler, true));
@@ -469,8 +501,40 @@ export function startStrike(root) {
     return ray.intersectBox(bounds, point) ? point.distanceTo(origin) : null;
   }
 
+  function melee() {
+    const you = me();
+    if (!you.alive || cooldown > 0 || !['live', 'planted'].includes(match.phase)) return;
+    cooldown = 0.6;
+    knifeSwing = 0.24;
+    sound.knife();
+    const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+    const target = match.fighters.filter(f => f.alive && f.team !== you.team)
+      .map(f => ({ f, dx: f.x - you.x, dz: f.z - you.z }))
+      .filter(({ f, dx, dz }) => {
+        const distance = Math.hypot(dx, dz);
+        return distance <= 2.1 && (dir.x * dx + dir.z * dz) / (distance || 1) >= 0.25 &&
+          wallDistance(you.x, you.z, dx / (distance || 1), dz / (distance || 1), distance) >= distance;
+      })
+      .sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz))[0]?.f;
+    perform({ type: 'melee', target: target?.id ?? -1 });
+  }
+
+  function throwGrenade() {
+    const you = me();
+    if (!you.alive || you.grenades <= 0 || !['live', 'planted'].includes(match.phase)) return;
+    sound.toss();
+    perform({ type: 'throw', yaw, pitch });
+    if (mode === 'guest') {
+      you.grenades--;
+      you.selected = 'gun';
+    }
+  }
+
   function shoot() {
-    const you = me(), weapon = WEAPONS[you.weapon];
+    const you = me();
+    if (you.selected === 'knife') return melee();
+    if (you.selected === 'grenade') return throwGrenade();
+    const weapon = WEAPONS[you.weapon];
     if (!you.alive || you.ammo <= 0 || cooldown > 0 || you.reloading > 0 || !['live', 'planted'].includes(match.phase)) return;
     cooldown = weapon.delay;
 
@@ -488,8 +552,8 @@ export function startStrike(root) {
     let victim = null, head = false;
     for (const f of match.fighters) {
       if (!f.alive || f.team === you.team) continue;
-      const headHit = hitBox(camera.position, dir, f.x, 1.7, f.z, 0.2, 0.19);
-      const bodyHit = hitBox(camera.position, dir, f.x, 0.76, f.z, 0.36, 0.75);
+      const headHit = hitBox(camera.position, dir, f.x, 1.7 + (f.jumpHeight || 0), f.z, 0.2, 0.19);
+      const bodyHit = hitBox(camera.position, dir, f.x, 0.76 + (f.jumpHeight || 0), f.z, 0.36, 0.75);
       for (const [distance, isHead] of [[headHit, true], [bodyHit, false]]) {
         if (distance !== null && distance < best) { best = distance; victim = f; head = isHead; }
       }
@@ -545,13 +609,20 @@ export function startStrike(root) {
     if (playing && firing && WEAPONS[you.weapon].auto) shoot();
 
     // Figurernas riktning räknas med spelets vinkel (0 = mot positivt z).
-    const action = { type: 'move', x: you.x, z: you.z, yaw: yaw + Math.PI, use: playing && keys.has('KeyE'), round: match.round };
+    const action = {
+      type: 'move', x: you.x, z: you.z, yaw: yaw + Math.PI,
+      use: playing && keys.has('KeyE'), jump: playing && jumpPending, round: match.round
+    };
     if (mode === 'guest') {
       sendTimer -= dt;
-      if (sendTimer <= 0) { sendTimer = 0.09; link.send({ t: 'act', action }); }
+      if (sendTimer <= 0) {
+        sendTimer = 0.09;
+        link.send({ t: 'act', action });
+        jumpPending = false;
+      }
     } else {
-      you.yaw = action.yaw;
-      you.use = action.use;
+      act(match, you, action);
+      jumpPending = false;
       update(match, dt);
       snapTimer -= dt;
       if (mode === 'host' && snapTimer <= 0) { snapTimer = 0.07 * Math.max(1, link.guests); link.broadcast({ t: 'state', state: snapshot(match) }); }
@@ -595,6 +666,7 @@ export function startStrike(root) {
 
   function drawHud() {
     const you = me(), weapon = WEAPONS[you.weapon], bomb = match.bomb;
+    const held = you.selected === 'knife' ? 'knife' : you.selected === 'grenade' ? 'grenade' : you.weapon;
     const seconds = Math.ceil(Math.max(0, bomb.planted ? bomb.fuse : match.timer));
     el('.t-attack').textContent = match.score.attack;
     el('.t-defend').textContent = match.score.defend;
@@ -605,16 +677,19 @@ export function startStrike(root) {
     $('zone').textContent = zoneAt(you.x, you.z);
     el('.v-health-bar').style.width = `${Math.max(0, you.health)}%`;
     el('.v-armor-bar').style.width = `${you.armor}%`;
-    if (el('.a-art').dataset.weapon !== you.weapon) {
-      el('.a-art').dataset.weapon = you.weapon;
-      el('.a-art').innerHTML = silhouette(you.weapon);
+    if (el('.a-art').dataset.weapon !== held) {
+      el('.a-art').dataset.weapon = held;
+      el('.a-art').innerHTML = held === 'knife' ? '†' : held === 'grenade' ? '◉' : silhouette(you.weapon);
     }
     el('.t-clock').textContent = bomb.planted ? `💣 ${seconds}` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     el('.v-health').textContent = Math.ceil(you.health);
     el('.v-armor').textContent = Math.ceil(you.armor);
     $('money').textContent = `$${you.money}`;
-    el('.a-count').textContent = you.reloading > 0 ? '…' : `${you.ammo} / ${weapon.mag}`;
-    el('.a-name').textContent = weapon.name;
+    el('.a-count').textContent = you.selected === 'knife' ? 'NÄRSTRID' :
+      you.selected === 'grenade' ? `${you.grenades} KVAR` :
+        you.reloading > 0 ? '…' : `${you.ammo} / ${weapon.mag}`;
+    el('.a-name').textContent = you.selected === 'knife' ? 'Stridskniv' :
+      you.selected === 'grenade' ? 'Splittergranat' : weapon.name;
     el('.a-reloads').textContent = `Omladdningar kvar: ${you.reloads}`;
     $('feed').innerHTML = match.events.slice(-5).map(text => `<div class="${text.startsWith(`${you.name} ⌖`) ? 'mine' : ''}">${screens.escape(text)}</div>`).join('');
     $('hurt').style.opacity = hurt;
@@ -629,7 +704,8 @@ export function startStrike(root) {
     else if (bomb.planted && defending) message = bomb.defuse > 0 ? `Desarmerar… ${Math.round(bomb.defuse / 7 * 100)} %` : `Bomben ligger på ${bomb.site}. Håll E vid den för att desarmera.`;
     else if (bomb.planted) message = `Skydda bomben på ${bomb.site}!`;
     $('message').textContent = message;
-    $('hint').textContent = you.alive && you.ammo <= 0 && you.reloading <= 0 && you.reloads <= 0 ? 'SLUT PÅ AMMUNITION' : '';
+    $('hint').textContent = you.alive && you.selected === 'grenade' && you.grenades <= 0 ? 'SLUT PÅ GRANATER' :
+      you.alive && you.selected === 'gun' && you.ammo <= 0 && you.reloading <= 0 && you.reloads <= 0 ? 'SLUT PÅ AMMUNITION' : '';
     const cross = el('.strike-cross');
     cross.style.visibility = aiming || scoped || !you.alive ? 'hidden' : 'visible';
     cross.style.setProperty('--gap', `${4 + (weapon.spread + spin) * 300 + (moved ? 5 : 0)}px`);
@@ -714,16 +790,20 @@ export function startStrike(root) {
     const view = you.alive ? you : match.fighters.find(f => f.alive && f.team === you.team) || you;
     recoil = Math.max(0, recoil - step * 0.25);
     kick = Math.max(0, kick - step * 7);
+    knifeSwing = Math.max(0, knifeSwing - step);
     flashTime -= step;
     bob += moved ? step * 11 : 0;
     aim += ((aiming && you.reloading <= 0 ? 1 : 0) - aim) * Math.min(1, step * 14);
-    camera.position.set(view.x, EYE + (moved ? Math.sin(bob) * 0.04 : 0), view.z);
+    camera.position.set(view.x, EYE + (view.jumpHeight || 0) + (moved ? Math.sin(bob) * 0.04 : 0), view.z);
     camera.rotation.set((you.alive ? pitch : 0) + recoil, view === you ? yaw : view.yaw + Math.PI, 0);
     camera.fov = scoped ? 25 : 75 - aim * 20;
     camera.updateProjectionMatrix();
 
-    for (const [id, model] of Object.entries(weapons)) model.visible = id === you.weapon;
-    gun.visible = you.alive && !scoped;
+    for (const [id, model] of Object.entries(weapons)) model.visible = you.selected === 'gun' && id === you.weapon;
+    knifeView.visible = you.alive && you.selected === 'knife';
+    grenadeView.visible = you.alive && you.selected === 'grenade';
+    gun.visible = you.alive && (!scoped || you.selected !== 'gun');
+    knifeView.rotation.x = knifeSwing > 0 ? 0.85 * (1 - knifeSwing / 0.24) : 0;
     const down = you.reloading > 0 ? Math.sin(Math.PI * Math.max(0, Math.min(1, 1 - you.reloading / WEAPONS[you.weapon].reload))) : 0;
     const sway = performance.now() / 900;
     gun.position.set(0.2 * (1 - aim) + Math.cos(bob / 2) * (moved ? 0.012 : 0) + Math.sin(sway) * 0.002,
@@ -731,7 +811,7 @@ export function startStrike(root) {
       -0.5 + kick * 0.07);
     gun.rotation.set(kick * 0.09 - down * 0.7, 0.05 * (1 - aim), down * 0.5);
     const muzzle = weapons[you.weapon].userData.muzzle;
-    flash.visible = flashTime > 0;
+    flash.visible = you.selected === 'gun' && flashTime > 0;
     flash.position.set(0, 0.022, muzzle - 0.05);
     flash.rotation.z = Math.random() * 3;
     flash.scale.setScalar(0.7 + Math.random() * 0.6);
@@ -766,7 +846,7 @@ export function startStrike(root) {
       model.visible = !(f === view && f.alive) && !(f === you && !f.alive);
       // jämnare rörelse mellan paketen från nätet
       const smooth = travelled < 4 && model.position.distanceTo(point.set(f.x, model.position.y, f.z)) < 4 ? Math.min(1, dt * 12) : 1;
-      model.position.set(model.position.x + (f.x - model.position.x) * smooth, data.fallen * 0.2, model.position.z + (f.z - model.position.z) * smooth);
+      model.position.set(model.position.x + (f.x - model.position.x) * smooth, (f.jumpHeight || 0) + data.fallen * 0.2, model.position.z + (f.z - model.position.z) * smooth);
       model.rotation.set(-data.fallen * Math.PI / 2, f.yaw, 0);
 
       // Andras skott syns och hörs från rätt håll
@@ -783,6 +863,34 @@ export function startStrike(root) {
     bombModel.visible = match.bomb.planted;
     bombModel.position.set(match.bomb.x, 0.15, match.bomb.z);
     lamp.visible = beep > 0.08;
+    const activeGrenades = new Set();
+    for (const grenade of match.grenades || []) {
+      activeGrenades.add(grenade.id);
+      let model = grenadeModels.get(grenade.id);
+      if (!model) {
+        const mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 12, 10),
+          new THREE.MeshStandardMaterial({ color: '#526b3a', roughness: 0.6, metalness: 0.3 })
+        );
+        scene.add(mesh);
+        model = { mesh, exploding: false };
+        grenadeModels.set(grenade.id, model);
+      }
+      if (grenade.exploding && !model.exploding) sound.boom();
+      model.exploding = grenade.exploding;
+      model.mesh.position.set(grenade.x, grenade.exploding ? 0.65 : grenade.y, grenade.z);
+      model.mesh.scale.setScalar(grenade.exploding ? 0.25 + (0.35 - grenade.life) * 3.5 : 1);
+      model.mesh.material.transparent = grenade.exploding;
+      model.mesh.material.opacity = grenade.exploding ? Math.max(0, grenade.life / 0.35) : 1;
+      if (grenade.exploding) model.mesh.material.color.set('#ff9b37');
+    }
+    for (const [id, model] of grenadeModels) {
+      if (activeGrenades.has(id)) continue;
+      scene.remove(model.mesh);
+      model.mesh.geometry.dispose();
+      model.mesh.material.dispose();
+      grenadeModels.delete(id);
+    }
     updateEffects(step);
 
     drawHud();

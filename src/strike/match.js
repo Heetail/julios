@@ -4,6 +4,7 @@ import { WEAPONS, LEVELS, cells, siteAt, solid, move, canSee, findPath } from '.
 export const WIN_SCORE = 8;
 export const MAX_RELOADS = 3;
 export const ARMOR_PRICE = 650;
+export const GRENADE_PRICE = 300;
 export const MONEY = { start: 800, kill: 150, win: 2000, loss: 1200, plant: 200, max: 9000 };
 
 const pick = (list, random) => list[Math.floor(random() * list.length)];
@@ -11,7 +12,7 @@ const pay = (f, amount) => { f.money = Math.min(MONEY.max, f.money + amount); };
 
 // players: [{ team, name }] för riktiga spelare. Resten av platserna blir botar.
 export function createMatch(level = 'medium', players = [{ team: 'attack', name: 'Du' }], random = Math.random) {
-  const match = { level: LEVELS[level], random, score: { attack: 0, defend: 0 }, round: 0, fighters: [], events: [] };
+  const match = { level: LEVELS[level], random, score: { attack: 0, defend: 0 }, round: 0, fighters: [], events: [], grenades: [], grenadeSequence: 0 };
   for (let i = 0; i < 10; i++) {
     const team = i < 5 ? 'attack' : 'defend';
     match.fighters.push({ id: i, team, human: false, name: `Bot ${i + 1}`, money: MONEY.start, kills: 0, deaths: 0, weapon: 'pistol', armor: 0 });
@@ -34,6 +35,7 @@ export function newRound(match) {
   match.bomb = { planted: false, x: 0, z: 0, fuse: 35, progress: 0, defuse: 0, site: null };
   match.target = pick(['A', 'B'], match.random);
   match.alert = null;
+  match.grenades = [];
 
   const spawns = { attack: cells('T'), defend: cells('C') };
   const used = { attack: 0, defend: 0 };
@@ -51,7 +53,12 @@ export function newRound(match) {
       f.guard = pick(cells(guards[used[f.team]]), match.random);
     }
     used[f.team]++;
-    Object.assign(f, { ammo: WEAPONS[f.weapon].mag, cooldown: 0, reloading: 0, reloads: MAX_RELOADS, seen: 0, shot: 0, use: false, path: [], think: 0, yaw: f.team === 'attack' ? Math.PI : 0 });
+    Object.assign(f, {
+      ammo: WEAPONS[f.weapon].mag, cooldown: 0, reloading: 0, reloads: MAX_RELOADS,
+      grenades: 0, selected: 'gun', jumpHeight: 0, jumpVelocity: 0,
+      meleeCooldown: 0, throwCooldown: 0, seen: 0, shot: 0, use: false,
+      path: [], think: 0, yaw: f.team === 'attack' ? Math.PI : 0
+    });
   });
 }
 
@@ -61,6 +68,12 @@ export function buy(match, f, id) {
     if (f.armor > 0 || f.money < ARMOR_PRICE) return false;
     f.money -= ARMOR_PRICE;
     f.armor = 100;
+    return true;
+  }
+  if (id === 'grenade') {
+    if (f.grenades >= 1 || f.money < GRENADE_PRICE) return false;
+    f.money -= GRENADE_PRICE;
+    f.grenades++;
     return true;
   }
   const item = WEAPONS[id];
@@ -93,6 +106,8 @@ export function damage(match, attacker, target, amount) {
   if (target.health > 0) return;
   target.health = 0;
   target.alive = false;
+  target.jumpHeight = 0;
+  target.jumpVelocity = 0;
   target.deaths++;
   attacker.kills++;
   pay(attacker, MONEY.kill);
@@ -111,13 +126,47 @@ export function act(match, f, action) {
     if (f.alive && match.phase !== 'buy' && action.round === match.round && Math.hypot(x - f.x, z - f.z) < 4 && !solid(x, z)) {
       f.x = x;
       f.z = z;
+      if (action.jump === true && fighting(match) && f.jumpHeight <= 0) f.jumpVelocity = 5.2;
     }
+    return true;
+  }
+  if (action.type === 'equip') {
+    if (!f.alive || !['gun', 'knife', 'grenade'].includes(action.item)) return false;
+    if (action.item === 'grenade' && f.grenades <= 0) return false;
+    f.selected = action.item;
     return true;
   }
   if (action.type === 'buy') return buy(match, f, action.item);
   if (action.type === 'reload') return reload(f);
+  if (action.type === 'melee') {
+    if (!f.alive || !fighting(match) || f.selected !== 'knife' || f.meleeCooldown > 0) return false;
+    f.meleeCooldown = 0.6;
+    const target = match.fighters[action.target];
+    if (!target?.alive || target.team === f.team) return true;
+    const dx = target.x - f.x, dz = target.z - f.z, distance = Math.hypot(dx, dz);
+    const facing = (Math.sin(f.yaw) * dx + Math.cos(f.yaw) * dz) / (distance || 1);
+    if (distance <= 2.1 && facing >= 0.25 && canSee(f, target)) damage(match, f, target, 55);
+    return true;
+  }
+  if (action.type === 'throw') {
+    if (!f.alive || !fighting(match) || f.grenades <= 0 || f.throwCooldown > 0) return false;
+    const { yaw, pitch } = action;
+    if (![yaw, pitch].every(Number.isFinite) || Math.abs(pitch) > Math.PI / 2) return false;
+    const horizontal = Math.cos(pitch);
+    const x = -Math.sin(yaw) * horizontal, z = -Math.cos(yaw) * horizontal;
+    match.grenades.push({
+      id: ++match.grenadeSequence, owner: f.id, team: f.team,
+      x: f.x + x * 0.55, y: 1.45 + f.jumpHeight, z: f.z + z * 0.55,
+      vx: x * 12, vy: 5.8 + Math.sin(pitch) * 3, vz: z * 12,
+      fuse: 2.2, life: 0, exploding: false
+    });
+    f.grenades--;
+    f.selected = 'gun';
+    f.throwCooldown = 0.5;
+    return true;
+  }
   if (action.type === 'shot') {
-    if (!f.alive || !fighting(match) || f.ammo <= 0 || f.reloading > 0 || f.cooldown > WEAPONS[f.weapon].delay * 0.6) return false;
+    if (!f.alive || !fighting(match) || f.selected !== 'gun' || f.ammo <= 0 || f.reloading > 0 || f.cooldown > WEAPONS[f.weapon].delay * 0.6) return false;
     f.ammo--;
     f.cooldown = WEAPONS[f.weapon].delay;
     f.shot = 0.12;
@@ -204,6 +253,13 @@ export function update(match, dt) {
   for (const f of match.fighters) {
     if (!f.alive) continue;
     f.cooldown -= dt;
+    f.meleeCooldown = Math.max(0, f.meleeCooldown - dt);
+    f.throwCooldown = Math.max(0, f.throwCooldown - dt);
+    if (f.jumpVelocity !== 0 || f.jumpHeight > 0) {
+      f.jumpHeight = Math.max(0, f.jumpHeight + f.jumpVelocity * dt);
+      f.jumpVelocity -= 14 * dt;
+      if (f.jumpHeight === 0) f.jumpVelocity = 0;
+    }
     f.shot = Math.max(0, f.shot - dt);
     if (f.reloading > 0) {
       f.reloading -= dt;
@@ -213,6 +269,8 @@ export function update(match, dt) {
     }
     if (!f.human) updateBot(match, f, dt);
   }
+
+  updateGrenades(match, dt);
 
   const bomb = match.bomb;
   const alive = team => match.fighters.filter(f => f.alive && f.team === team);
@@ -243,9 +301,51 @@ export function update(match, dt) {
   else if (!bomb.planted && match.timer <= 0) endRound(match, 'defend', 'Tiden tog slut');
 }
 
+function updateGrenades(match, dt) {
+  for (let i = match.grenades.length - 1; i >= 0; i--) {
+    const grenade = match.grenades[i];
+    if (grenade.exploding) {
+      grenade.life -= dt;
+      if (grenade.life <= 0) match.grenades.splice(i, 1);
+      continue;
+    }
+
+    grenade.fuse -= dt;
+    grenade.vy -= 12 * dt;
+    const nextX = grenade.x + grenade.vx * dt;
+    const nextZ = grenade.z + grenade.vz * dt;
+    if (solid(nextX, grenade.z)) grenade.vx *= -0.45;
+    else grenade.x = nextX;
+    if (solid(grenade.x, nextZ)) grenade.vz *= -0.45;
+    else grenade.z = nextZ;
+    grenade.y += grenade.vy * dt;
+    if (grenade.y < 0.12) {
+      grenade.y = 0.12;
+      grenade.vy = Math.abs(grenade.vy) * 0.38;
+      grenade.vx *= 0.75;
+      grenade.vz *= 0.75;
+      if (grenade.vy < 0.8) grenade.vy = 0;
+    }
+    if (grenade.fuse > 0) continue;
+
+    grenade.exploding = true;
+    grenade.life = 0.35;
+    const owner = match.fighters[grenade.owner];
+    if (owner) {
+      for (const target of match.fighters) {
+        const distance = Math.hypot(target.x - grenade.x, target.z - grenade.z);
+        if (!target.alive || distance >= 9 || !canSee(grenade, target)) continue;
+        damage(match, owner, target, 100 * (1 - distance / 9) ** 1.3);
+      }
+    }
+    match.events.push('Granaten exploderade!');
+    if (match.events.length > 6) match.events.shift();
+  }
+}
+
 // Det som skickas till vännerna över nätet.
 export function snapshot(match) {
   const fighters = match.fighters.map(({ path, guard, think, ...f }) => f);
-  const { phase, timer, score, round, bomb, events, winner, reason } = match;
-  return { phase, timer, score, round, bomb, events, winner, reason, fighters };
+  const { phase, timer, score, round, bomb, events, winner, reason, grenades } = match;
+  return { phase, timer, score, round, bomb, events, winner, reason, grenades, fighters };
 }

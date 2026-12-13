@@ -1,6 +1,6 @@
 // Startmeny, lobby, köpmeny, cases och inställningar.
 import { WEAPONS } from './world.js';
-import { MONEY, ARMOR_PRICE, WIN_SCORE, MAX_RELOADS } from './match.js';
+import { MONEY, ARMOR_PRICE, GRENADE_PRICE, WIN_SCORE, MAX_RELOADS } from './match.js';
 import { SKINS, RARITIES, CASE_PRICE } from './inventory.js';
 import { QUALITY } from './graphics.js';
 import { silhouette } from './profiles.js';
@@ -42,7 +42,7 @@ export function mainMenu(tab, ui) {
       <p>Laggar det? Välj Medel eller Låg.</p>
       <label>Muskänslighet</label><input type="range" data-setting="sensitivity" min="0.3" max="2.5" step="0.1" value="${settings.sensitivity}">
       <label>Ljudvolym</label><input type="range" data-setting="volume" min="0" max="1" step="0.05" value="${settings.volume}">`,
-    help: () => `<h2>Styrning</h2><table class="s-keys">${[['WASD', 'Gå'], ['Shift', 'Smyg'], ['Vänsterklick', 'Skjut'], ['Högerklick', 'Sikta'], ['R', `Ladda om (${MAX_RELOADS} gånger per runda)`], ['B', 'Köpmeny'], ['1–4', 'Snabbköp vapen'], ['5', 'Snabbköp skyddsväst'], ['E (håll)', 'Plantera eller desarmera'], ['Tab (håll)', 'Poängtavla'], ['Esc', 'Meny']]
+    help: () => `<h2>Styrning</h2><table class="s-keys">${[['WASD', 'Gå'], ['Mellanslag', 'Hoppa'], ['Shift', 'Smyg'], ['Vänsterklick', 'Skjut / använd utrustning'], ['Högerklick', 'Sikta'], ['1 / 2 / 3 (match)', 'Välj vapen / kniv / granat'], ['G', 'Kasta granat'], ['R', `Ladda om (${MAX_RELOADS} gånger per runda)`], ['B', 'Köpmeny'], ['1–6 (köpfas)', 'Snabbköp vapen, skyddsväst eller granat'], ['E (håll)', 'Plantera eller desarmera'], ['Tab (håll)', 'Poängtavla'], ['Esc', 'Meny']]
       .map(([key, text]) => `<tr><th>${key}</th><td>${text}</td></tr>`).join('')}</table>`
   };
   return `<div class="s-main">
@@ -80,7 +80,8 @@ export function shop(you, timeLeft) {
     ['Pistoler', weapon('pistol', 1)],
     ['K-pistar', weapon('smg', 2)],
     ['Gevär', weapon('rifle', 3) + weapon('sniper', 4)],
-    ['Utrustning', card('armor', 5, 'Skyddsväst', ARMOR_PRICE, '<span class="s-vest">⛨</span>', stat('Skydd', 0.35), you.armor > 0)]
+    ['Utrustning', card('armor', 5, 'Skyddsväst', ARMOR_PRICE, '<span class="s-vest">⛨</span>', stat('Skydd', 0.35), you.armor > 0) +
+      card('grenade', 6, 'Splittergranat', GRENADE_PRICE, '<span class="s-vest">◉</span>', stat('Sprängradie', 0.8), you.grenades > 0)]
   ];
   return `<div class="s-shop">
     <header><div><h2>Köpmeny</h2><p>Vinst $${MONEY.win} · Förlust $${MONEY.loss} · Utslagen $${MONEY.kill}</p></div>
