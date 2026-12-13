@@ -64,12 +64,35 @@ export function zoneAt(x, z) {
   return ZONES.find(([, x0, z0, x1, z1]) => cx >= x0 && cx <= x1 && cz >= z0 && cz <= z1)?.[0] ?? '';
 }
 
+// slot: 1 huvudvapen, 2 pistol, 3 kniv, 4 granat
 export const WEAPONS = {
-  pistol: { name: 'Pistol', price: 0, damage: 28, delay: 0.22, mag: 12, reload: 1.4, spread: 0.014, auto: false },
-  smg: { name: 'K-pist', price: 1400, damage: 24, delay: 0.075, mag: 30, reload: 2.0, spread: 0.028, auto: true },
-  rifle: { name: 'Automatgevär', price: 2700, damage: 34, delay: 0.1, mag: 30, reload: 2.3, spread: 0.012, auto: true },
-  sniper: { name: 'Prickskyttegevär', price: 4500, damage: 115, delay: 1.3, mag: 5, reload: 3.0, spread: 0.045, auto: false }
+  knife: { name: 'Kniv', slot: 3, price: 0, damage: 40, heavy: 70, range: 2.4, delay: 0.45, mag: 1, reload: 1, spread: 0, auto: false, kill: 450 },
+  pistol: { name: 'Pistol', slot: 2, price: 0, damage: 28, delay: 0.22, mag: 12, reload: 1.4, spread: 0.014, auto: false },
+  magnum: { name: 'Tung pistol', slot: 2, price: 700, damage: 55, delay: 0.45, mag: 7, reload: 1.8, spread: 0.018, auto: false },
+  compact: { name: 'Mini-k-pist', slot: 1, price: 1050, damage: 20, delay: 0.065, mag: 25, reload: 1.7, spread: 0.033, auto: true },
+  smg: { name: 'K-pist', slot: 1, price: 1400, damage: 24, delay: 0.075, mag: 30, reload: 2.0, spread: 0.028, auto: true },
+  shotgun: { name: 'Hagelgevär', slot: 1, price: 1100, damage: 14, pellets: 8, delay: 0.85, mag: 7, reload: 2.8, spread: 0.055, auto: false },
+  lmg: { name: 'Kulspruta', slot: 1, price: 5000, damage: 31, delay: 0.085, mag: 100, reload: 5.0, spread: 0.032, auto: true },
+  carbine: { name: 'Lätt karbin', slot: 1, price: 2000, damage: 29, delay: 0.095, mag: 25, reload: 2.1, spread: 0.014, auto: true },
+  rifle: { name: 'Automatgevär', slot: 1, price: 2700, damage: 34, delay: 0.1, mag: 30, reload: 2.3, spread: 0.012, auto: true },
+  silenced: { name: 'Tyst karbin', slot: 1, price: 3100, damage: 32, delay: 0.1, mag: 25, reload: 2.4, spread: 0.008, auto: true, quiet: true },
+  scout: { name: 'Lätt prickskytte', slot: 1, price: 1700, damage: 75, delay: 1.0, mag: 10, reload: 2.6, spread: 0.03, auto: false, scope: true },
+  sniper: { name: 'Tungt prickskytte', slot: 1, price: 4500, damage: 115, delay: 1.3, mag: 5, reload: 3.0, spread: 0.045, auto: false, scope: true },
+  he: { name: 'Spränggranat', slot: 4, price: 300, damage: 0, delay: 0.8, mag: 1, reload: 1, spread: 0, auto: false, nade: true },
+  flash: { name: 'Ljusgranat', slot: 4, price: 200, damage: 0, delay: 0.8, mag: 1, reload: 1, spread: 0, auto: false, nade: true },
+  smoke: { name: 'Rökgranat', slot: 4, price: 300, damage: 0, delay: 0.8, mag: 1, reload: 1, spread: 0, auto: false, nade: true }
 };
+export const NADES = ['he', 'flash', 'smoke'];
+export const SMOKE_RADIUS = 3.2;
+
+// Går siktlinjen genom ett rökmoln?
+export function inSmoke(a, b, smokes) {
+  const dx = b.x - a.x, dz = b.z - a.z, length = dx * dx + dz * dz || 1;
+  return smokes.some(s => {
+    const t = Math.max(0, Math.min(1, ((s.x - a.x) * dx + (s.z - a.z) * dz) / length));
+    return Math.hypot(a.x + dx * t - s.x, a.z + dz * t - s.z) < SMOKE_RADIUS;
+  });
+}
 
 export const LEVELS = {
   easy: { name: 'Lätt', reaction: 0.9, accuracy: 0.16 },

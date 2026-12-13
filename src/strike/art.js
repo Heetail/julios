@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PROFILES } from './profiles.js';
+import { WEAPONS } from './world.js';
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 export const material = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
@@ -237,11 +238,21 @@ export function createSoldier(team) {
   shape(box(0.24, 0.065, 0.04), dark, group, 0, 1.7, 0.15);
   if (team === 'attack') shape(new THREE.SphereGeometry(0.153, 20, 12, 0, Math.PI * 2, Math.PI * 0.56, Math.PI * 0.44), gear, group, 0, 1.68, 0.012);
 
-  const weapon = createViewWeapon('rifle', false);
-  weapon.position.set(0.07, 1.24, 0.5);
-  weapon.rotation.y = Math.PI;
-  weapon.scale.setScalar(1.05);
-  group.add(weapon);
+  group.userData.hold = type => { // byter vapnet soldaten håller i
+    const old = group.userData.weapon;
+    if (old) {
+      group.remove(old);
+      old.traverse(part => { part.geometry?.dispose(); part.material?.dispose(); });
+    }
+    const weapon = createViewWeapon(type, false);
+    weapon.position.set(0.07, 1.24, type === 'knife' || WEAPONS[type].nade ? 0.66 : 0.5);
+    weapon.rotation.y = Math.PI;
+    weapon.scale.setScalar(1.05);
+    group.userData.weapon = weapon;
+    group.userData.type = type;
+    group.add(weapon);
+  };
+  group.userData.hold('rifle');
 
   group.userData.legs = legs;
   return group;
@@ -254,7 +265,7 @@ function extrude(points, thickness, mat, parent) {
   const bevel = Math.min(0.008, thickness * 0.3);
   const geometry = new THREE.ExtrudeGeometry(outline, { depth: thickness - bevel * 2, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 8 });
   geometry.translate(0, 0, -(thickness - bevel * 2) / 2);
-  geometry.rotateY(Math.PI / 2); // profilens z går bakåt-framåt längs pipan
+  geometry.rotateY(-Math.PI / 2); // profilens z går bakåt-framåt längs pipan
   return shape(geometry, mat, parent, 0, 0, 0, false);
 }
 
@@ -282,7 +293,15 @@ export function createViewWeapon(type, hands = true) {
       if (z < 0) lens.rotation.y = Math.PI;
     }
   }
-  for (let i = 0; i < 7; i++) block(0, profile.rail[1], profile.rail[0] - i * 0.024, 0.04, 0.008, 0.01, mats.black, group, false);
+  if (profile.rail) for (let i = 0; i < 7; i++) block(0, profile.rail[1], profile.rail[0] - i * 0.024, 0.04, 0.008, 0.01, mats.black, group, false);
+  if (WEAPONS[type].nade) { // granatens kropp
+    const color = { he: '#47552f', flash: '#8e969e', smoke: '#56606a' }[type];
+    const body = material(color, { metalness: 0.45, roughness: 0.5 });
+    const shell = shape(type === 'he' ? new THREE.SphereGeometry(0.062, 24, 18) : new THREE.CylinderGeometry(0.042, 0.042, 0.12, 24), body, group, 0, 0, 0, false);
+    if (type !== 'he') shape(new THREE.TorusGeometry(0.043, 0.006, 8, 28), material(type === 'flash' ? '#3f86f0' : '#d9d9d9'), group, 0, 0.02, 0, false).rotation.x = Math.PI / 2;
+    shell.userData.body = true;
+    group.children.filter(child => child !== shell && child.geometry.type === 'CylinderGeometry' && !child.userData.body).forEach(child => { child.visible = false; });
+  }
 
   if (hands) {
     const glove = material('#2a2723', { roughness: 0.75 }), sleeve = material('#7d6540', { roughness: 0.95 });

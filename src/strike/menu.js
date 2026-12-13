@@ -1,6 +1,6 @@
 // Startmeny, lobby, köpmeny, cases och inställningar.
 import { WEAPONS } from './world.js';
-import { MONEY, ARMOR_PRICE, WIN_SCORE, MAX_RELOADS } from './match.js';
+import { MONEY, ARMOR_PRICE, WIN_SCORE, MAX_RELOADS, owns } from './match.js';
 import { SKINS, RARITIES, CASE_PRICE } from './inventory.js';
 import { QUALITY } from './graphics.js';
 import { silhouette } from './profiles.js';
@@ -42,7 +42,7 @@ export function mainMenu(tab, ui) {
       <p>Laggar det? Välj Medel eller Låg.</p>
       <label>Muskänslighet</label><input type="range" data-setting="sensitivity" min="0.3" max="2.5" step="0.1" value="${settings.sensitivity}">
       <label>Ljudvolym</label><input type="range" data-setting="volume" min="0" max="1" step="0.05" value="${settings.volume}">`,
-    help: () => `<h2>Styrning</h2><table class="s-keys">${[['WASD', 'Gå'], ['Shift', 'Smyg'], ['Vänsterklick', 'Skjut'], ['Högerklick', 'Sikta'], ['R', `Ladda om (${MAX_RELOADS} gånger per runda)`], ['B', 'Köpmeny'], ['1–4', 'Snabbköp vapen'], ['5', 'Snabbköp skyddsväst'], ['E (håll)', 'Plantera eller desarmera'], ['Tab (håll)', 'Poängtavla'], ['Esc', 'Meny']]
+    help: () => `<h2>Styrning</h2><table class="s-keys">${[['WASD', 'Gå'], ['Shift', 'Smyg'], ['Vänsterklick', 'Skjut'], ['Högerklick', 'Sikta'], ['R', `Ladda om (${MAX_RELOADS} gånger per runda)`], ['1 / 2 / 3', 'Huvudvapen / pistol / kniv'], ['4', 'Byt granat'], ['Q eller mushjul', 'Byt vapen'], ['Kniv', 'Vänsterklick hugg, högerklick stöt'], ['Granat', 'Vänsterklick långt kast, högerklick kort'], ['B', 'Köpmeny (siffrorna köper där)'], ['E (håll)', 'Plantera eller desarmera'], ['Tab (håll)', 'Poängtavla'], ['Esc', 'Meny']]
       .map(([key, text]) => `<tr><th>${key}</th><td>${text}</td></tr>`).join('')}</table>`
   };
   return `<div class="s-main">
@@ -66,26 +66,32 @@ export function lobbyScreen({ isHost, code, players, me, level }) {
 
 export const dialog = (title, text, buttons) => `<div class="s-dialog"><h2>${escape(title)}</h2><p>${escape(text)}</p>${buttons}</div>`;
 
+// Ordningen bestämmer också snabbtangenterna i köpmenyn (1–9 och 0).
+const SHOP = [
+  ['Pistoler', ['pistol', 'magnum', 'armor']],
+  ['K-pistar', ['compact', 'smg']],
+  ['Tungt', ['shotgun', 'lmg']],
+  ['Gevär', ['carbine', 'rifle', 'silenced']],
+  ['Prickskytte', ['scout', 'sniper']],
+  ['Granater', ['he', 'flash', 'smoke']]
+];
+const HOTKEYS = '1234567890';
+export const SHOP_KEYS = Object.fromEntries(SHOP.flatMap(([, ids]) => ids).slice(0, 10).map((id, i) => [HOTKEYS[i], id]));
+
 export function shop(you, timeLeft) {
-  const stat = (name, value) => `<span class="s-stat"><i>${name}</i><u><s style="width:${Math.round(value * 100)}%"></s></u></span>`;
-  const card = (id, key, name, price, art, stats, owned) => `
-    <button type="button" class="s-item ${owned ? 'owned' : ''}" data-buy="${id}" ${!owned && you.money < price ? 'disabled' : ''}>
-      <kbd>${key}</kbd><span class="s-art">${art}</span><b>${name}</b><em>${owned ? 'Ägs' : `$${price}`}</em>${stats}</button>`;
-  const weapon = (id, key) => {
-    const w = WEAPONS[id];
-    return card(id, key, w.name, w.price, silhouette(id),
-      stat('Skada', Math.min(1, w.damage / 115)) + stat('Eldtakt', Math.min(1, 0.075 / w.delay)) + stat('Magasin', w.mag / 30), you.weapon === id);
+  const keys = Object.fromEntries(Object.entries(SHOP_KEYS).map(([key, id]) => [id, key]));
+  const card = id => {
+    const armor = id === 'armor', item = WEAPONS[id];
+    const price = armor ? ARMOR_PRICE : item.price;
+    const owned = armor ? you.armor > 0 : owns(you, id);
+    return `<button type="button" class="s-item ${owned ? 'owned' : ''}" data-buy="${id}" ${!owned && you.money < price ? 'disabled' : ''}>
+      ${keys[id] ? `<kbd>${keys[id]}</kbd>` : ''}<span class="s-art">${armor ? '<span class="s-vest">⛨</span>' : silhouette(id)}</span>
+      <b>${armor ? 'Skyddsväst' : item.name}</b><em>${owned ? 'Ägs' : `$${price}`}</em></button>`;
   };
-  const columns = [
-    ['Pistoler', weapon('pistol', 1)],
-    ['K-pistar', weapon('smg', 2)],
-    ['Gevär', weapon('rifle', 3) + weapon('sniper', 4)],
-    ['Utrustning', card('armor', 5, 'Skyddsväst', ARMOR_PRICE, '<span class="s-vest">⛨</span>', stat('Skydd', 0.35), you.armor > 0)]
-  ];
   return `<div class="s-shop">
-    <header><div><h2>Köpmeny</h2><p>Vinst $${MONEY.win} · Förlust $${MONEY.loss} · Utslagen $${MONEY.kill}</p></div>
+    <header><div><h2>Köpmeny</h2><p>Vinst $${MONEY.win} · Förlust $${MONEY.loss} · Utslagen $${MONEY.kill} (kniv $${WEAPONS.knife.kill})</p></div>
       <div class="s-money">$${you.money}<small data-left>${Math.ceil(timeLeft)} s</small></div></header>
-    <div class="s-items">${columns.map(([name, items]) => `<div class="s-column"><h3>${name}</h3>${items}</div>`).join('')}</div>
+    <div class="s-items">${SHOP.map(([name, ids]) => `<div class="s-column"><h3>${name}</h3>${ids.map(card).join('')}</div>`).join('')}</div>
     <button type="button" class="s-primary" data-shop-close>Stäng (B)</button></div>`;
 }
 

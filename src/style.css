@@ -678,3 +678,25 @@ body[data-theme="light"] .editor-text{background:#fff;color:#211b34}
 .s-art{height:46px}
 @media (max-width:900px){.t-team{display:none}.s-nav button span{display:none}.strike-radar{width:130px}.strike-zone{top:122px}.strike-money{top:142px}.strike-vitals{left:14px;transform:none}}
 @media (max-width:700px){.s-nav{width:100%}.s-nav button{font-size:0}.s-nav .strike-logo{font-size:14px}}
+
+/* JuliStrike: kompakt köpmeny med många vapen, ljus- och rökeffekter */
+.s-shop{max-height:calc(100% - 16px);overflow-y:auto;margin:8px}
+.s-column{min-width:104px}
+.strike .s-item{padding:6px 8px;gap:1px;align-items:center;text-align:center}
+.s-item .s-art svg{height:28px;width:auto;max-width:100%}
+.s-item b{font-size:12px}.s-item em{font-size:13px}
+.s-vest{font-size:24px;line-height:28px}
+.strike-blind,.strike-fog{position:absolute;inset:0;pointer-events:none;opacity:0}
+.strike-blind{background:#fff}
+.strike-fog{background:#b9bcc0}
+.a-nades{font-size:12px;opacity:.85}
+
+/* Vapenlistan till höger: det man håller i lyser */
+.strike-slots{position:absolute;right:14px;bottom:128px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;pointer-events:none}
+.strike-slots div{display:flex;align-items:center;gap:10px;padding:4px 10px;min-width:150px;justify-content:flex-end;opacity:.6;background:linear-gradient(90deg,transparent,#0b0d1299);border-right:3px solid transparent;font-size:12px}
+.strike-slots div.active{opacity:1;border-right-color:#ffa126;background:linear-gradient(90deg,transparent,#0b0d12e6);font-weight:800;font-size:13px}
+.strike-slots svg{width:66px;height:22px}
+.strike-slots kbd{order:3;font-size:11px;color:#c9cede;min-width:10px;text-align:center}
+.s-shop{gap:8px}.s-shop h2{font-size:18px}
+.strike .s-item{padding:3px 8px}.s-item .s-art svg{height:19px}.s-vest{font-size:17px;line-height:19px}
+.s-column{gap:5px}.s-item b{font-size:11px}.s-item em{font-size:12px}

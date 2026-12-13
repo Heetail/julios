@@ -19,7 +19,11 @@ export const SKINS = [
   skin('rifle', 'Lava', 'epic', ['#ff5a1f', '#3a0d0d']),
   skin('sniper', 'Norrsken', 'epic', ['#7c4dff', '#2ee6a8']),
   skin('rifle', 'JuliOS', 'legendary', ['#b57bff', '#8ff0e0']),
-  skin('sniper', 'Guld', 'legendary', ['#ffd45a', '#a8740f'])
+  skin('sniper', 'Guld', 'legendary', ['#ffd45a', '#a8740f']),
+  skin('magnum', 'Rost', 'common', ['#9a5b34', '#4d4a47']),
+  skin('shotgun', 'Is', 'rare', ['#cfefff', '#3b7ea8']),
+  skin('knife', 'Damast', 'epic', ['#aeb6c2', '#2b3038']),
+  skin('knife', 'Solnedgång', 'legendary', ['#ff4fa3', '#ffd23e'])
 ];
 
 export function load(storage = localStorage) {

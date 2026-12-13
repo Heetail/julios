@@ -12,7 +12,7 @@ const supabase = () => window.__testSupabase || (client ||= createClient(URL_, K
 
 // En kanal per rum. Varje meddelande har avsändare och mottagare.
 function connect(code, id, { onMessage, onPeers, onReady, onError }) {
-  const channel = supabase().channel(`julistrike-v2-${code}`, { config: { broadcast: { self: false }, presence: { key: id } } });
+  const channel = supabase().channel(`julistrike-v3-${code}`, { config: { broadcast: { self: false }, presence: { key: id } } });
   let closed = false;
   const timeout = setTimeout(() => fail('Anslutningen tog för lång tid. Kontrollera internet.'), 12000);
   function fail(message) { if (!closed) { close(); onError(message); } }
