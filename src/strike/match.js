@@ -57,7 +57,7 @@ export function newRound(match) {
     used[f.team]++;
     f.weapon = f.primary || f.secondary;
     f.stash = {}; // ammunition för vapnen man inte håller i
-    Object.assign(f, { blind: 0, ammo: WEAPONS[f.weapon].mag, cooldown: 0, reloading: 0, reloads: MAX_RELOADS, seen: 0, shot: 0, use: false, path: [], think: 0, yaw: f.team === 'attack' ? Math.PI : 0 });
+    Object.assign(f, { jumpHeight: 0, jumpVelocity: 0, blind: 0, ammo: WEAPONS[f.weapon].mag, cooldown: 0, reloading: 0, reloads: MAX_RELOADS, seen: 0, shot: 0, use: false, path: [], think: 0, yaw: f.team === 'attack' ? Math.PI : 0 });
   });
 }
 
@@ -138,6 +138,7 @@ export function act(match, f, action) {
     if (f.alive && match.phase !== 'buy' && action.round === match.round && Math.hypot(x - f.x, z - f.z) < 4 && !solid(x, z)) {
       f.x = x;
       f.z = z;
+      if (action.jump === true && fighting(match) && f.jumpHeight <= 0) f.jumpVelocity = 5.2;
     }
     return true;
   }
@@ -179,7 +180,7 @@ function throwNade(match, f, vx, vy, vz) {
   const type = f.weapon;
   f.nades[type] = 0;
   delete f.stash[type];
-  match.nades.push({ type, owner: f.id, x: f.x, y: 1.6, z: f.z, vx, vy, vz, fuse: type === 'smoke' ? 2.2 : 1.7 });
+  match.nades.push({ type, owner: f.id, x: f.x, y: 1.6 + f.jumpHeight, z: f.z, vx, vy, vz, fuse: type === 'smoke' ? 2.2 : 1.7 });
   equip(f, f.primary || f.secondary);
   f.cooldown = 0.5;
   f.shot = 0;
@@ -319,6 +320,10 @@ export function update(match, dt) {
     if (!f.alive) continue;
     f.cooldown -= dt;
     f.blind = Math.max(0, f.blind - dt);
+    if (f.jumpVelocity !== 0 || f.jumpHeight > 0) {
+      f.jumpHeight = Math.max(0, f.jumpHeight + f.jumpVelocity * dt);
+      f.jumpVelocity = f.jumpHeight > 0 ? f.jumpVelocity - 14 * dt : 0;
+    }
     f.shot = Math.max(0, f.shot - dt);
     if (f.reloading > 0) {
       f.reloading -= dt;

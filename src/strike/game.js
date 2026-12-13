@@ -227,7 +227,7 @@ export function startStrike(root) {
   let yaw = 0, pitch = 0, round = 0, firing = false, scoped = false, aiming = false, locked = false, shopOpen = false;
   let cooldown = 0, recoil = 0, kick = 0, spin = 0, aim = 0, bob = 0, stride = 0, moved = false, flashTime = 0;
   let health = 100, hurt = 0, beep = 0, reloading = false, planted = false, sendTimer = 0, snapTimer = 0;
-  let paidKills = 0, paidRound = 0, resultShown = false, models = [], shopKey = '', seenBoom = 0, previous = null, held = '', stab = false;
+  let paidKills = 0, paidRound = 0, resultShown = false, models = [], shopKey = '', seenBoom = 0, previous = null, held = '', stab = false, jumpPending = false;
   const keys = new Set();
   const me = () => match?.fighters[myId];
   const perform = action => {
@@ -567,6 +567,8 @@ export function startStrike(root) {
     keys.add(event.code);
     if (/^Digit[1-4]$/.test(event.code)) selectSlot(Number(event.code.slice(5)));
     if (event.code === 'KeyQ' && previous) switchTo(previous);
+    if (event.code === 'KeyG') selectSlot(4);
+    if (event.code === 'Space' && !event.repeat) jumpPending = true;
     if (event.code === 'KeyB') openShop();
     if (event.code === 'KeyR') perform({ type: 'reload' });
   };
@@ -618,8 +620,8 @@ export function startStrike(root) {
       let victim = null, head = false;
       for (const f of match.fighters) {
         if (!f.alive || f.team === you.team) continue;
-        const headHit = hitBox(camera.position, dir, f.x, 1.7, f.z, 0.2, 0.19);
-        const bodyHit = hitBox(camera.position, dir, f.x, 0.76, f.z, knife ? 0.55 : 0.36, 0.75);
+        const headHit = hitBox(camera.position, dir, f.x, 1.7 + (f.jumpHeight || 0), f.z, 0.2, 0.19);
+        const bodyHit = hitBox(camera.position, dir, f.x, 0.76 + (f.jumpHeight || 0), f.z, knife ? 0.55 : 0.36, 0.75);
         for (const [distance, isHead] of [[headHit, true], [bodyHit, false]]) {
           if (distance !== null && distance < best) { best = distance; victim = f; head = isHead; }
         }
@@ -687,13 +689,13 @@ export function startStrike(root) {
     if (playing && firing && WEAPONS[you.weapon].auto) shoot();
 
     // Figurernas riktning räknas med spelets vinkel (0 = mot positivt z).
-    const action = { type: 'move', x: you.x, z: you.z, yaw: yaw + Math.PI, use: playing && keys.has('KeyE'), round: match.round };
+    const action = { type: 'move', x: you.x, z: you.z, yaw: yaw + Math.PI, use: playing && keys.has('KeyE'), jump: playing && jumpPending, round: match.round };
     if (mode === 'guest') {
       sendTimer -= dt;
-      if (sendTimer <= 0) { sendTimer = 0.09; link.send({ t: 'act', action }); }
+      if (sendTimer <= 0) { sendTimer = 0.09; link.send({ t: 'act', action }); jumpPending = false; }
     } else {
-      you.yaw = action.yaw;
-      you.use = action.use;
+      act(match, you, action);
+      jumpPending = false;
       update(match, dt);
       snapTimer -= dt;
       if (mode === 'host' && snapTimer <= 0) { snapTimer = 0.07 * Math.max(1, link.guests); link.broadcast({ t: 'state', state: snapshot(match) }); }
@@ -871,7 +873,7 @@ export function startStrike(root) {
     flashTime -= step;
     bob += moved ? step * 11 : 0;
     aim += ((aiming && you.reloading <= 0 ? 1 : 0) - aim) * Math.min(1, step * 14);
-    camera.position.set(view.x, EYE + (moved ? Math.sin(bob) * 0.04 : 0), view.z);
+    camera.position.set(view.x, EYE + (view.jumpHeight || 0) + (moved ? Math.sin(bob) * 0.04 : 0), view.z);
     camera.rotation.set((you.alive ? pitch : 0) + recoil, view === you ? yaw : view.yaw + Math.PI, 0);
     camera.fov = scoped ? 25 : 75 - aim * 20;
     camera.updateProjectionMatrix();
@@ -931,7 +933,7 @@ export function startStrike(root) {
       if (data.type !== f.weapon && WEAPONS[f.weapon]) data.hold(f.weapon);
       // jämnare rörelse mellan paketen från nätet
       const smooth = travelled < 4 && model.position.distanceTo(point.set(f.x, model.position.y, f.z)) < 4 ? Math.min(1, dt * 12) : 1;
-      model.position.set(model.position.x + (f.x - model.position.x) * smooth, data.fallen * 0.2, model.position.z + (f.z - model.position.z) * smooth);
+      model.position.set(model.position.x + (f.x - model.position.x) * smooth, (f.jumpHeight || 0) + data.fallen * 0.2, model.position.z + (f.z - model.position.z) * smooth);
       model.rotation.set(-data.fallen * Math.PI / 2, f.yaw, 0);
 
       // Andras skott syns och hörs från rätt håll

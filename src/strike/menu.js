@@ -42,7 +42,7 @@ export function mainMenu(tab, ui) {
       <p>Laggar det? Välj Medel eller Låg.</p>
       <label>Muskänslighet</label><input type="range" data-setting="sensitivity" min="0.3" max="2.5" step="0.1" value="${settings.sensitivity}">
       <label>Ljudvolym</label><input type="range" data-setting="volume" min="0" max="1" step="0.05" value="${settings.volume}">`,
-    help: () => `<h2>Styrning</h2><table class="s-keys">${[['WASD', 'Gå'], ['Shift', 'Smyg'], ['Vänsterklick', 'Skjut'], ['Högerklick', 'Sikta'], ['R', `Ladda om (${MAX_RELOADS} gånger per runda)`], ['1 / 2 / 3', 'Huvudvapen / pistol / kniv'], ['4', 'Byt granat'], ['Q eller mushjul', 'Byt vapen'], ['Kniv', 'Vänsterklick hugg, högerklick stöt'], ['Granat', 'Vänsterklick långt kast, högerklick kort'], ['B', 'Köpmeny (siffrorna köper där)'], ['E (håll)', 'Plantera eller desarmera'], ['Tab (håll)', 'Poängtavla'], ['Esc', 'Meny']]
+    help: () => `<h2>Styrning</h2><table class="s-keys">${[['WASD', 'Gå'], ['Mellanslag', 'Hoppa'], ['Shift', 'Smyg'], ['Vänsterklick', 'Skjut'], ['Högerklick', 'Sikta'], ['R', `Ladda om (${MAX_RELOADS} gånger per runda)`], ['1 / 2 / 3', 'Huvudvapen / pistol / kniv'], ['4 eller G', 'Byt granat'], ['Q eller mushjul', 'Byt vapen'], ['Kniv', 'Vänsterklick hugg, högerklick stöt'], ['Granat', 'Vänsterklick långt kast, högerklick kort'], ['B', 'Köpmeny (siffrorna köper där)'], ['E (håll)', 'Plantera eller desarmera'], ['Tab (håll)', 'Poängtavla'], ['Esc', 'Meny']]
       .map(([key, text]) => `<tr><th>${key}</th><td>${text}</td></tr>`).join('')}</table>`
   };
   return `<div class="s-main">
