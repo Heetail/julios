@@ -564,3 +564,8 @@ body[data-theme="light"] .editor-text{background:#fff;color:#211b34}
 .strike-levels{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
 .strike-help{font-size:11px;opacity:.75}
 [data-window="strike"] .window-content{overflow:hidden}
+/* JuliStrike: liv och skada */
+.strike-hurt{inset:0;opacity:0;background:radial-gradient(ellipse,transparent 45%,#c10000aa)}
+.strike-health{left:12px;bottom:40px;width:150px;height:6px;border-radius:4px;background:#0008;overflow:hidden}
+.strike-health i{display:block;height:100%;width:100%;background:#6ee787}
+.strike-buy{bottom:58px!important}

@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { MAP, W, H, CELL, WEAPONS, move, wallDistance, siteAt } from './world.js';
 import { createMatch, update, buy, damage, WIN_SCORE } from './match.js';
+import { block, createMaterials, createSoldier, createViewWeapon, sky } from './art.js';
+import { createSound } from './sound.js';
 
 const EYE = 1.7;
 
@@ -15,6 +17,8 @@ export function startStrike(root) {
         <div class="strike-feed"></div>
         <div class="strike-cross">+</div>
         <div class="strike-scope hidden"></div>
+        <div class="strike-hurt"></div>
+        <div class="strike-health"><i></i></div>
         <div class="strike-message"></div>
         <div class="strike-buy"></div>
         <div class="strike-status"></div>
@@ -32,57 +36,104 @@ export function startStrike(root) {
     return;
   }
 
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#9ec7e8');
-  const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 200);
-  scene.add(new THREE.HemisphereLight('#ffffff', '#6b5a45', 2.2));
-  const sun = new THREE.DirectionalLight('#fff2d5', 1.2);
-  sun.position.set(20, 40, 10);
-  scene.add(sun);
+  scene.background = sky();
+  scene.fog = new THREE.Fog('#d3c8ad', 35, 95);
+  const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 200);
+  scene.add(new THREE.HemisphereLight('#cfe4ff', '#7a6445', 1.5));
+  const sun = new THREE.DirectionalLight('#ffe9c2', 2.4);
+  sun.position.set(W * CELL / 2 + 22, 45, H * CELL / 2 + 14);
+  sun.target.position.set(W * CELL / 2, 0, H * CELL / 2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, far: 120 });
+  sun.shadow.bias = -0.0005;
+  scene.add(sun, sun.target);
 
   // Kartan
-  const material = color => new THREE.MeshLambertMaterial({ color });
-  const cube = new THREE.BoxGeometry(1, 1, 1);
-  function block(x, y, z, w, h, d, mat, parent = scene) {
-    const mesh = new THREE.Mesh(cube, mat);
-    mesh.position.set(x, y, z);
-    mesh.scale.set(w, h, d);
-    parent.add(mesh);
-    return mesh;
-  }
-  const walls = [material('#c9a875'), material('#bd9a66')], crate = material('#8a5a2e'), site = material('#c4533c');
-  block(W * CELL / 2, -0.5, H * CELL / 2, W * CELL, 1, H * CELL, material('#a8946f'));
+  const materials = createMaterials(W * CELL, H * CELL);
+  block(W * CELL / 2, -0.5, H * CELL / 2, W * CELL, 1, H * CELL, materials.ground, scene);
   MAP.forEach((row, z) => [...row].forEach((c, x) => {
     const px = (x + 0.5) * CELL, pz = (z + 0.5) * CELL;
-    if (c === '#') block(px, 2, pz, CELL, 4, CELL, walls[(x + z) % 2]);
-    if (c === 'x') block(px, 1.25, pz, CELL, 2.5, CELL, crate);
-    if (c === 'A' || c === 'B') block(px, 0.01, pz, CELL * 0.9, 0.02, CELL * 0.9, site);
+    if (c === '#') block(px, 2, pz, CELL, 4, CELL, materials.walls[(x + z) % 2], scene);
+    if (c === 'x') block(px, 1.25, pz, CELL, 2.5, CELL, materials.crate, scene);
   }));
+  // En stor markering mitt på varje bombplats
+  for (const letter of 'AB') {
+    const tiles = [];
+    MAP.forEach((row, z) => [...row].forEach((c, x) => { if (c === letter) tiles.push([x, z]); }));
+    const xs = tiles.map(t => t[0]), zs = tiles.map(t => t[1]);
+    const w = (Math.max(...xs) - Math.min(...xs) + 1) * CELL, d = (Math.max(...zs) - Math.min(...zs) + 1) * CELL;
+    block(Math.min(...xs) * CELL + w / 2, 0.01, Math.min(...zs) * CELL + d / 2, w, 0.02, d, materials.sites[letter], scene).castShadow = false;
+  }
 
   // Figurer
-  const colors = { attack: material('#d28a2c'), defend: material('#3567b5') };
-  const skin = material('#d9a47c'), dark = material('#222222');
   let models = [];
   function createModels(match) {
     models.forEach(m => scene.remove(m));
     models = match.fighters.map(f => {
-      const group = new THREE.Group();
-      block(0, 0.45, 0, 0.55, 0.9, 0.35, dark, group);
-      block(0, 1.2, 0, 0.75, 0.65, 0.45, colors[f.team], group);
-      block(0, 1.72, 0, 0.4, 0.38, 0.4, skin, group);
-      block(0.2, 1.25, 0.5, 0.12, 0.14, 0.85, dark, group);
-      scene.add(group);
-      return group;
+      const model = createSoldier(f.team);
+      model.rotation.order = 'YXZ';
+      Object.assign(model.userData, { x: f.x, z: f.z, walk: 0, fallen: 0, shot: 0 });
+      scene.add(model);
+      return model;
     });
   }
-  const bombModel = block(0, 0.15, 0, 0.5, 0.3, 0.35, material('#cc2222'));
+  const bombModel = block(0, 0.15, 0, 0.5, 0.3, 0.35, new THREE.MeshStandardMaterial({ color: '#2d3326' }), scene);
+  const lamp = block(0, 0.6, 0, 0.16, 0.16, 0.16, new THREE.MeshBasicMaterial({ color: '#ff2a1a' }), bombModel, false);
 
   // Vapnet i handen
   const gun = new THREE.Group();
-  const barrel = block(0.25, -0.22, -0.6, 0.09, 0.11, 0.7, dark, gun);
-  block(0.25, -0.34, -0.4, 0.08, 0.2, 0.12, dark, gun);
-  camera.add(gun);
+  const weapons = Object.fromEntries(Object.keys(WEAPONS).map(id => [id, createViewWeapon(id)]));
+  gun.add(...Object.values(weapons));
+  const flashMaterial = new THREE.MeshBasicMaterial({ color: '#ffd36b', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  const flash = block(0, 0.015, 0, 0.11, 0.11, 0.16, flashMaterial, gun, false);
+  const flashLight = new THREE.PointLight('#ffb347', 0, 9);
+  gun.add(flashLight);
+  gun.position.set(0.22, -0.2, -0.55);
+  const fill = new THREE.PointLight('#ffffff', 0.3, 1.6);
+  fill.position.set(-0.4, 0.3, -0.2);
+  camera.add(gun, fill);
   scene.add(camera);
+
+  // Spårljus och träffmärken
+  const sound = createSound();
+  const effects = [];
+  const holeMaterial = new THREE.MeshBasicMaterial({ color: '#241a10' });
+  const holes = [];
+  function addEffect(object, life) {
+    scene.add(object);
+    effects.push({ object, life });
+  }
+  function tracer(from, to) {
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineBasicMaterial({ color: '#ffe6a8', transparent: true, opacity: 0.7 }));
+    addEffect(line, 0.06);
+  }
+  function impact(point) {
+    holes.push(block(point.x, point.y, point.z, 0.07, 0.07, 0.07, holeMaterial, scene, false));
+    if (holes.length > 60) scene.remove(holes.shift());
+    for (let i = 0; i < 5; i++) {
+      const dust = block(point.x, point.y, point.z, 0.04, 0.04, 0.04, new THREE.MeshBasicMaterial({ color: '#cdb58a' }), scene, false);
+      effects.push({ object: dust, life: 0.25, speed: new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(2.5) });
+    }
+  }
+  function updateEffects(dt) {
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const e = effects[i];
+      e.life -= dt;
+      if (e.speed) e.object.position.addScaledVector(e.speed, dt);
+      if (e.life > 0) continue;
+      scene.remove(e.object);
+      if (e.object.isLine) e.object.geometry.dispose();
+      e.object.material.dispose();
+      effects.splice(i, 1);
+    }
+  }
+  let flashTime = 0, bob = 0, stride = 0, kick = 0, health = 100, hurt = 0, beep = 0, reloading = false, planted = false, moved = false;
 
   let match = null, yaw = 0, pitch = 0, recoil = 0, round = 0, firing = false, scoped = false, locked = false, last = 0, shownBuy = '';
   const keys = new Set();
@@ -114,6 +165,7 @@ export function startStrike(root) {
       createModels(match);
       round = 0;
     }
+    sound.resume();
     menu.classList.add('hidden');
     hud.classList.remove('hidden');
     box.focus();
@@ -170,6 +222,9 @@ export function startStrike(root) {
     if (!you.alive || you.ammo <= 0 || you.cooldown > 0 || you.reloading > 0 || !['live', 'planted'].includes(match.phase)) return;
     you.ammo--;
     you.cooldown = weapon.delay;
+    sound.shot(you.weapon);
+    flashTime = 0.05;
+    kick = Math.min(1, kick + (weapon.auto ? 0.45 : 1));
 
     const moving = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].some(k => keys.has(k));
     const spread = (scoped ? 0.001 : weapon.spread) * (moving ? 2.5 : 1);
@@ -190,7 +245,13 @@ export function startStrike(root) {
         if (distance !== null && distance < best) { best = distance; victim = f; head = isHead; }
       }
     }
+    const end = camera.position.clone().addScaledVector(dir, Math.min(best, 80));
+    // skott mot marken
+    if (!victim && end.y < 0) end.lerpVectors(camera.position, end, camera.position.y / (camera.position.y - end.y));
+    tracer(gun.localToWorld(new THREE.Vector3(0, 0.02, weapons[you.weapon].userData.muzzle)), end);
+    if (!victim && end.y < 4 && best < 80) impact(end.addScaledVector(dir, -0.04));
     if (victim) {
+      sound.hit(head);
       damage(match, you, victim, weapon.damage * (head ? 4 : 1));
       $('cross').classList.add('hit');
       setTimeout(() => $('cross').classList.remove('hit'), 90);
@@ -207,6 +268,11 @@ export function startStrike(root) {
     const length = Math.hypot(forward, side);
     if (!length) return;
     const step = (keys.has('ShiftLeft') || scoped ? 3 : 6) * dt / length;
+    moved = true;
+    if (!keys.has('ShiftLeft') && !scoped) {
+      stride += dt;
+      if (stride > 0.36) { sound.step(); stride = 0; }
+    }
     move(you, (-Math.sin(yaw) * forward + Math.cos(yaw) * side) * step, (-Math.cos(yaw) * forward - Math.sin(yaw) * side) * step);
   }
 
@@ -232,6 +298,8 @@ export function startStrike(root) {
     const you = match.fighters[0], weapon = WEAPONS[you.weapon], bomb = match.bomb;
     const clock = bomb.planted ? `💣 ${Math.ceil(Math.max(0, bomb.fuse))}` : `${Math.ceil(Math.max(0, match.timer))} s`;
     $('top').textContent = `Ditt lag ${match.score.attack}  ·  ${clock}  ·  ${match.score.defend} Fiender   (först till ${WIN_SCORE})`;
+    $('health').firstElementChild.style.width = `${Math.max(0, you.health)}%`;
+    $('hurt').style.opacity = hurt;
     $('status').textContent = `❤ ${Math.ceil(you.health)}   $${match.money}   ${weapon.name}  ${you.reloading > 0 ? 'laddar om…' : `${you.ammo}/${weapon.mag}`}`;
     $('feed').textContent = match.events.slice(-4).join('\n');
 
@@ -255,6 +323,7 @@ export function startStrike(root) {
       events.forEach(([name, handler]) => document.removeEventListener(name, handler, true));
       if (locked) document.exitPointerLock();
       renderer.dispose();
+      sound.close();
       renderer.forceContextLoss();
       return;
     }
@@ -272,12 +341,14 @@ export function startStrike(root) {
 
     if (menu.classList.contains('hidden')) {
       const you = match.fighters[0];
+      moved = false;
       walk(dt);
       if (firing && WEAPONS[you.weapon].auto) shoot();
       update(match, dt, { use: keys.has('KeyE') });
       if (match.round !== round) { // ny runda
         round = match.round;
-        yaw = 0; pitch = 0; scoped = false;
+        yaw = 0; pitch = 0; scoped = false; health = 100;
+        holes.splice(0).forEach(hole => scene.remove(hole));
       }
       if (match.phase === 'over') {
         if (locked) document.exitPointerLock();
@@ -286,23 +357,72 @@ export function startStrike(root) {
       }
     }
 
+    const playing = menu.classList.contains('hidden');
+    const step = playing ? dt : 0;
     const you = match.fighters[0];
     const view = you.alive ? you : match.fighters.find(f => f.alive && f.team === 'attack') || you;
-    recoil = Math.max(0, recoil - dt * 0.25);
-    camera.position.set(view.x, EYE, view.z);
+    recoil = Math.max(0, recoil - step * 0.25);
+    kick = Math.max(0, kick - step * 7);
+    flashTime -= step;
+    bob += moved && playing ? dt * 11 : 0;
+    camera.position.set(view.x, EYE + (moved ? Math.sin(bob) * 0.045 : 0), view.z);
     camera.rotation.set((you.alive ? pitch : 0) + recoil, view.human ? yaw : view.yaw + Math.PI, 0, 'YXZ');
     camera.fov = scoped ? 25 : 75;
     camera.updateProjectionMatrix();
+
+    // Vapnet gungar, rekylerar och sänks vid omladdning
+    for (const [id, model] of Object.entries(weapons)) model.visible = id === you.weapon;
     gun.visible = you.alive && !scoped;
-    barrel.scale.z = you.weapon === 'pistol' ? 0.35 : you.weapon === 'sniper' ? 1.1 : 0.7;
+    const down = you.reloading > 0 ? Math.sin(Math.PI * (1 - you.reloading / WEAPONS[you.weapon].reload)) : 0;
+    gun.position.set(0.22 + Math.cos(bob / 2) * (moved ? 0.012 : 0), -0.2 - down * 0.22 + Math.abs(Math.sin(bob / 2)) * (moved ? 0.018 : 0), -0.55 + kick * 0.07);
+    gun.rotation.set(kick * 0.09 - down * 0.7, 0.04, down * 0.5);
+    const muzzle = weapons[you.weapon].userData.muzzle;
+    flash.visible = flashTime > 0;
+    flash.position.z = muzzle - 0.06;
+    flash.rotation.z = Math.random() * 3;
+    flashLight.position.z = muzzle;
+    flashLight.intensity = flashTime > 0 ? 6 : 0;
+    if (you.reloading > 0 && !reloading) sound.reload();
+    reloading = you.reloading > 0;
+
+    // Skada, bombpip och explosion
+    if (you.health < health) hurt = 0.85;
+    health = you.health;
+    hurt = Math.max(0, hurt - step * 1.6);
+    if (match.phase === 'planted') {
+      beep -= step;
+      if (beep <= 0) { sound.beep(); beep = Math.max(0.15, match.bomb.fuse / 30); }
+    }
+    if (planted && match.phase !== 'planted' && match.bomb.fuse <= 0) sound.boom();
+    planted = match.phase === 'planted';
 
     match.fighters.forEach((f, i) => {
-      models[i].visible = f.alive && f !== view;
-      models[i].position.set(f.x, 0, f.z);
-      models[i].rotation.y = f.yaw;
+      const model = models[i], data = model.userData;
+      const travelled = Math.hypot(f.x - data.x, f.z - data.z);
+      data.walk = travelled > 0.005 && travelled < 1 ? data.walk + travelled * 3.2 : 0;
+      data.x = f.x;
+      data.z = f.z;
+      data.fallen = f.alive ? 0 : Math.min(1, data.fallen + step * 3);
+      data.legs.forEach((leg, n) => { leg.rotation.x = Math.sin(data.walk + n * Math.PI) * 0.6; });
+      model.visible = !(f === view && f.alive) && !(f.human && !f.alive);
+      model.position.set(f.x, data.fallen * 0.2, f.z);
+      model.rotation.set(-data.fallen * Math.PI / 2, f.yaw, 0);
+
+      // Botarnas skott syns och hörs från rätt håll
+      if (!f.human && f.shot > data.shot) {
+        const dx = f.x - camera.position.x, dz = f.z - camera.position.z, distance = Math.hypot(dx, dz);
+        const right = (dx * Math.cos(camera.rotation.y) - dz * Math.sin(camera.rotation.y)) / (distance || 1);
+        sound.shot(f.weapon, distance, f === view ? 0 : right * 0.8);
+        const from = new THREE.Vector3(f.x + Math.sin(f.yaw) * 1.1, 1.23, f.z + Math.cos(f.yaw) * 1.1);
+        const reach = wallDistance(f.x, f.z, Math.sin(f.yaw), Math.cos(f.yaw), 30);
+        tracer(from, new THREE.Vector3(f.x + Math.sin(f.yaw) * reach, 1.2 + (Math.random() - 0.5) * 0.4, f.z + Math.cos(f.yaw) * reach));
+      }
+      data.shot = f.shot || 0;
     });
     bombModel.visible = match.bomb.planted;
     bombModel.position.set(match.bomb.x, 0.15, match.bomb.z);
+    lamp.visible = beep > 0.08;
+    updateEffects(step);
 
     drawHud();
     drawRadar();
