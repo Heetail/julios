@@ -169,13 +169,31 @@ export function startStrike(root) {
 
   function showScreen(name, title = '', text = '') {
     const screens = {
-      main: () => `<div class="strike-logo">JULI<span>STRIKE</span></div>${wallet()}
-        <div class="strike-list">
-          <button type="button" data-screen="play">▶ Spela</button>
-          <button type="button" data-screen="cases">📦 Cases</button>
-          <button type="button" data-screen="skins">🎨 Mina skins</button>
-          <button type="button" data-screen="help">⌨ Styrning</button>
-        </div>`,
+      main: () => `<div class="strike-main">
+        <header class="strike-header">
+          <div class="strike-brand"><span class="strike-brand-mark">J</span><span>JULI<span>STRIKE</span></span></div>
+          <div class="strike-header-right"><span class="strike-online"><i></i> OFFLINE MATCH</span>${wallet()}</div>
+        </header>
+        <aside class="strike-nav">
+          <div class="strike-nav-label">MENY</div>
+          <button type="button" class="active" data-screen="play"><b>01</b> SPELA</button>
+          <button type="button" data-screen="skins"><b>02</b> INVENTARIE</button>
+          <button type="button" data-screen="cases"><b>03</b> CASES</button>
+          <button type="button" data-screen="help"><b>04</b> TRÄNING</button>
+          <div class="strike-nav-bottom"><span>JULIOS / FPS</span><small>VERSION 1.0</small></div>
+        </aside>
+        <section class="strike-feature">
+          <div class="strike-feature-copy">
+            <div class="strike-eyebrow"><i></i> TACTICAL COMBAT SIMULATOR</div>
+            <h1>READY<br><em>FOR</em> COMBAT<span>.</span></h1>
+            <p>Välj sida. Köp utrustning. Ta kontroll över området.</p>
+            <button type="button" class="strike-play-button" data-screen="play"><span>▶</span> STARTA MATCH</button>
+            <div class="strike-feature-meta"><span>5V5 TACTICAL</span><span>•</span><span>BOMB DEFUSAL</span><span>•</span><span>BOT MATCH</span></div>
+          </div>
+          <div class="strike-feature-art" aria-hidden="true"><div class="strike-art-glow"></div><div class="strike-art-soldier">✦</div><div class="strike-art-crosshair">+</div><div class="strike-art-caption">FIELD OPERATIVE / 001</div></div>
+        </section>
+        <footer class="strike-footer"><span>JULISTRike <b>TACTICAL DIVISION</b></span><span>© JULIOS STUDIOS</span><span>USE HEADPHONES FOR BEST EXPERIENCE</span></footer>
+      </div>`,
       play: () => `<h2>Välj svårighet</h2><p>Du och fyra botar mot fem botar. Först till ${WIN_SCORE} rundor.</p>
         <div class="strike-list">
           <button type="button" data-level="easy">Lätt</button>
