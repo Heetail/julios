@@ -18,7 +18,8 @@ const icons = {
   calendar: '📅',
   todo: '✅',
   gallery: '🖼️',
-  store: '🛍️'
+  store: '🛍️',
+  strike: '🎯'
 };
 
 const defaults = {
@@ -87,7 +88,8 @@ const apps = [
   { id: 'calendar', name: 'Kalender', icon: icons.calendar },
   { id: 'todo', name: 'Att göra', icon: icons.todo },
   { id: 'gallery', name: 'Galleri', icon: icons.gallery },
-  { id: 'store', name: 'App Store', icon: icons.store }
+  { id: 'store', name: 'App Store', icon: icons.store },
+  { id: 'strike', name: 'JuliStrike', icon: icons.strike }
 ];
 
 function save(key, value) {
@@ -461,6 +463,7 @@ function renderApp(id) {
   if (id === 'todo') return renderTodo();
   if (id === 'gallery') return renderGallery();
   if (id === 'store') return renderAppStore();
+  if (id === 'strike') return '<div class="strike-root" tabindex="-1">Laddar spelet…</div>';
 
   return `
     <div class="about-screen">
@@ -726,6 +729,9 @@ function normalizeUrl(value) {
 }
 
 function wireAppEvents(layer) {
+  const strike = layer.querySelector('.strike-root');
+  if (strike) import('./strike/game.js').then(game => game.startStrike(strike));
+
   if (layer.querySelector('.editor')) wireEditor(layer);
 
   if (layer.querySelector('.app-store')) {

@@ -10,6 +10,7 @@ export function initTerminal() {
     ['todo', 'Att göra'],
     ['gallery', 'Galleri'],
     ['store', 'App Store'],
+    ['strike', 'JuliStrike'],
     ['about', 'Om JuliOS']
   ];
 

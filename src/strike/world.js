@@ -1,0 +1,92 @@
+// Spelets regler, karta och botar. Ingen grafik här.
+export const CELL = 3;
+
+// # vägg, x låda, A/B bombplatser, T anfallarnas start, C försvararnas start
+export const MAP = [
+  '#########################',
+  '#AAA   #    CCC  #   BBB#',
+  '#AxA   #    CCC  #   BxB#',
+  '#AAA         #       BBB#',
+  '#      #     #   #      #',
+  '###  ###  x  #   ###  ###',
+  '#      #     x   #      #',
+  '#  x   ####     ##   x  #',
+  '#      #    #    #      #',
+  '##  ####  x # x  ####  ##',
+  '#         ###           #',
+  '#   x   #       #   x   #',
+  '#       #   x   #       #',
+  '#####  ####   ####  #####',
+  '#          TTT          #',
+  '#     x    TTT    x     #',
+  '#########################'
+];
+export const W = MAP[0].length;
+export const H = MAP.length;
+
+export const WEAPONS = {
+  pistol: { name: 'Pistol', price: 0, damage: 28, delay: 0.22, mag: 12, reload: 1.4, spread: 0.014, auto: false },
+  smg: { name: 'K-pist', price: 1400, damage: 24, delay: 0.075, mag: 30, reload: 2.0, spread: 0.028, auto: true },
+  rifle: { name: 'Automatgevär', price: 2700, damage: 34, delay: 0.1, mag: 30, reload: 2.3, spread: 0.012, auto: true },
+  sniper: { name: 'Prickskyttegevär', price: 4500, damage: 115, delay: 1.3, mag: 5, reload: 3.0, spread: 0.045, auto: false }
+};
+
+export const LEVELS = {
+  easy: { name: 'Lätt', reaction: 0.9, accuracy: 0.16 },
+  medium: { name: 'Medel', reaction: 0.55, accuracy: 0.28 },
+  hard: { name: 'Svår', reaction: 0.3, accuracy: 0.45 }
+};
+
+export const cellAt = (x, z) => MAP[Math.floor(z / CELL)]?.[Math.floor(x / CELL)] ?? '#';
+export const solid = (x, z) => '#x'.includes(cellAt(x, z));
+export const siteAt = (x, z) => ('AB'.includes(cellAt(x, z)) ? cellAt(x, z) : null);
+export const center = (cx, cz) => ({ x: (cx + 0.5) * CELL, z: (cz + 0.5) * CELL });
+
+export function cells(letter) {
+  const found = [];
+  MAP.forEach((row, z) => [...row].forEach((c, x) => { if (c === letter) found.push(center(x, z)); }));
+  return found;
+}
+
+// Flyttar en figur och stoppar den vid väggar (en axel i taget så man glider).
+export function move(body, dx, dz, radius = 0.45) {
+  const blocked = (x, z) => [-radius, radius].some(a => [-radius, radius].some(b => solid(x + a, z + b)));
+  if (!blocked(body.x + dx, body.z)) body.x += dx;
+  if (!blocked(body.x, body.z + dz)) body.z += dz;
+}
+
+// Hur långt man ser eller skjuter innan något är i vägen.
+export function wallDistance(x, z, dirX, dirZ, max = 100) {
+  for (let d = 0; d < max; d += 0.15) if (solid(x + dirX * d, z + dirZ * d)) return d;
+  return max;
+}
+
+export function canSee(a, b) {
+  const distance = Math.hypot(b.x - a.x, b.z - a.z);
+  return distance < 0.1 || wallDistance(a.x, a.z, (b.x - a.x) / distance, (b.z - a.z) / distance, distance) >= distance;
+}
+
+// Kortaste vägen mellan två punkter (bredden-först-sökning i rutnätet).
+export function findPath(from, to) {
+  const key = (x, z) => z * W + x;
+  const sx = Math.floor(from.x / CELL), sz = Math.floor(from.z / CELL);
+  const tx = Math.floor(to.x / CELL), tz = Math.floor(to.z / CELL);
+  const came = new Map([[key(sx, sz), null]]);
+  const queue = [[sx, sz]];
+
+  while (queue.length) {
+    const [x, z] = queue.shift();
+    if (x === tx && z === tz) {
+      const path = [];
+      for (let k = key(x, z); came.get(k) !== null; k = came.get(k)) path.unshift(center(k % W, Math.floor(k / W)));
+      return path;
+    }
+    for (const [nx, nz] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
+      const c = MAP[nz]?.[nx];
+      if (!c || '#x'.includes(c) || came.has(key(nx, nz))) continue;
+      came.set(key(nx, nz), key(x, z));
+      queue.push([nx, nz]);
+    }
+  }
+  return [];
+}
