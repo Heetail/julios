@@ -12,7 +12,7 @@ const makeCode = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 
 let active = null;
 
-export async function connectRoom({ code, name, onState, onHit, onShot, onStart, onPresence, onStatus }) {
+export async function connectRoom({ code, name, isHost = !code, onState, onHit, onShot, onWorld, onStart, onPresence, onStatus }) {
   await leaveRoom();
   const roomCode = String(code || makeCode()).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   if (roomCode.length < 4) throw new Error('Rumkoden måste innehålla minst fyra tecken.');
@@ -32,6 +32,7 @@ export async function connectRoom({ code, name, onState, onHit, onShot, onStart,
     })
     .on('broadcast', { event: 'player_hit' }, message => onHit?.(message?.payload ?? message))
     .on('broadcast', { event: 'player_shot' }, message => onShot?.(message?.payload ?? message))
+    .on('broadcast', { event: 'world_state' }, message => onWorld?.(message?.payload ?? message))
     .on('broadcast', { event: 'match_start' }, () => onStart?.())
     .on('presence', { event: 'sync' }, () => {
       const players = Object.values(channel.presenceState()).flat();
@@ -77,7 +78,9 @@ export async function connectRoom({ code, name, onState, onHit, onShot, onStart,
     code: roomCode,
     id,
     name,
+    isHost: Boolean(isHost),
     sendState: state => active?.send('player_state', { ...state, id, name }),
+    sendWorld: world => active?.send('world_state', world),
     sendHit: hit => active?.send('player_hit', { ...hit, attackerId: id }),
     sendShot: shot => active?.send('player_shot', { ...shot, id }),
     start: () => active?.send('match_start', { at: Date.now() }),
