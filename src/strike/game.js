@@ -79,6 +79,7 @@ export function startStrike(root) {
   const fill = new THREE.PointLight('#fff1dd', 0.35, 1.8);
   fill.position.set(-0.4, 0.3, -0.2);
   gun.add(...Object.values(weapons), flash, flashLight);
+  gun.scale.setScalar(0.86);
   camera.add(gun, fill);
   scene.add(camera);
   const dress = () => Object.entries(weapons).forEach(([id, model]) => applySkin(model, SKINS.find(s => s.id === inventory.equipped[id])));
@@ -227,7 +228,7 @@ export function startStrike(root) {
   let yaw = 0, pitch = 0, round = 0, firing = false, scoped = false, aiming = false, locked = false, shopOpen = false;
   let cooldown = 0, recoil = 0, kick = 0, spin = 0, aim = 0, bob = 0, stride = 0, moved = false, flashTime = 0;
   let health = 100, hurt = 0, beep = 0, reloading = false, planted = false, sendTimer = 0, snapTimer = 0;
-  let paidKills = 0, paidRound = 0, resultShown = false, models = [], shopKey = '', seenBoom = 0, previous = null, held = '', stab = false, jumpPending = false;
+  let paidKills = 0, paidRound = 0, resultShown = false, models = [], shopKey = '', seenBoom = 0, previous = null, held = '', stab = false, velX = 0, velZ = 0, burst = 0, lastShot = 0, jumpPending = false;
   const keys = new Set();
   const me = () => match?.fighters[myId];
   const perform = action => {
@@ -599,9 +600,14 @@ export function startStrike(root) {
       perform({ type: 'shot', dir: aimDir.toArray(), heavy });
       return;
     }
-    const moving = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].some(k => keys.has(k));
     const base = weapon.scope ? (scoped ? 0.001 : weapon.spread) : weapon.pellets ? weapon.spread : weapon.spread * (aiming ? 0.45 : 1) + spin;
-    const spread = knife ? 0 : base * (moving ? (weapon.pellets ? 1.3 : 2.5) : 1);
+    // I rörelse och i luften träffar man sämre.
+    const running = Math.min(1, Math.hypot(velX, velZ) / 5);
+    const air = you.jumpHeight > 0.05 ? 0.09 : 0;
+    const spread = knife ? 0 : base + (weapon.pellets ? running * 0.015 : running * 0.05) + air;
+    if (performance.now() - lastShot > 320) burst = 0;
+    lastShot = performance.now();
+    burst++;
     spin = Math.min(0.035, spin + weapon.spread * 0.5);
 
     // Hagel skjuter flera kulor, allt annat en.
@@ -655,8 +661,8 @@ export function startStrike(root) {
 
     kick = Math.min(1, kick + (weapon.auto ? 0.45 : 1));
     if (knife) return;
-    recoil = Math.min(0.12, recoil + (weapon.scope ? 0.08 : weapon.pellets || you.weapon === 'magnum' ? 0.05 : 0.012));
-    yaw += (Math.random() - 0.5) * (weapon.auto ? 0.012 : 0.004);
+    recoil = Math.min(0.16, recoil + (weapon.scope ? 0.08 : weapon.pellets || you.weapon === 'magnum' ? 0.05 : burst < 9 ? 0.016 : 0.003));
+    yaw += weapon.auto && burst > 6 ? Math.sin((burst - 6) * 0.45) * 0.011 : (Math.random() - 0.5) * 0.004;
     if (weapon.scope) scoped = false;
   }
 
@@ -673,19 +679,27 @@ export function startStrike(root) {
     cooldown = Math.max(0, cooldown - dt);
     spin = Math.max(0, spin - dt * 0.09);
     moved = false;
+    let wishX = 0, wishZ = 0;
     if (playing && you.alive && match.phase !== 'buy') {
       const forward = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
       const side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
       const length = Math.hypot(forward, side);
       if (length) {
         const sneaking = keys.has('ShiftLeft') || scoped || aiming;
-        const step = (sneaking ? 3.2 : you.weapon === 'knife' ? 7.8 : you.weapon === 'lmg' ? 5 : 6) * dt / length;
-        move(you, (-Math.sin(yaw) * forward + Math.cos(yaw) * side) * step, (-Math.cos(yaw) * forward - Math.sin(yaw) * side) * step);
-        moved = true;
-        stride += dt;
-        if (!sneaking && stride > 0.36) { sound.step(); stride = 0; }
+        const speed = sneaking ? 2.8 : you.weapon === 'knife' ? 6.8 : you.weapon === 'lmg' || WEAPONS[you.weapon].scope ? 4.4 : 5.2;
+        wishX = (-Math.sin(yaw) * forward + Math.cos(yaw) * side) * speed / length;
+        wishZ = (-Math.cos(yaw) * forward - Math.sin(yaw) * side) * speed / length;
+        if (!sneaking) stride += dt;
+        if (stride > 0.36) { sound.step(); stride = 0; }
       }
-    }
+      // Man får upp och tappar fart gradvis, ungefär som i riktiga skjutspel.
+      const grip = Math.min(1, dt * (wishX || wishZ ? 11 : 14));
+      velX += (wishX - velX) * grip;
+      velZ += (wishZ - velZ) * grip;
+      const before = { x: you.x, z: you.z };
+      move(you, velX * dt, velZ * dt);
+      moved = Math.hypot(you.x - before.x, you.z - before.z) > 0.6 * dt;
+    } else velX = velZ = 0;
     if (playing && firing && WEAPONS[you.weapon].auto) shoot();
 
     // Figurernas riktning räknas med spelets vinkel (0 = mot positivt z).
@@ -921,6 +935,15 @@ export function startStrike(root) {
       const travelled = Math.hypot(f.x - data.x, f.z - data.z);
       if (travelled > 0.005 && travelled < 1) { data.walk += travelled * 3.2; data.moving = 0.15; }
       data.moving = Math.max(0, (data.moving || 0) - step);
+      // Andra hörs när de springer, och från rätt håll.
+      data.pace = data.pace ?? 0;
+      if (step > 0) data.pace += ((travelled < 1 ? travelled / step : 0) - data.pace) * Math.min(1, step * 6);
+      data.stride = (data.stride || 0) + (travelled < 1 ? travelled : 0);
+      if (f !== you && f !== view && f.alive && data.pace > 3.8 && data.stride > 1.9) {
+        data.stride = 0;
+        const dx = f.x - camera.position.x, dz = f.z - camera.position.z, distance = Math.hypot(dx, dz);
+        if (distance < 22) sound.step(distance, (dx * Math.cos(camera.rotation.y) - dz * Math.sin(camera.rotation.y)) / (distance || 1) * 0.85);
+      }
       data.x = f.x;
       data.z = f.z;
       data.fallen = f.alive ? 0 : Math.min(1, data.fallen + step * 3);

@@ -1,5 +1,6 @@
 // Matchens regler: rundor, lag, pengar, bomb och botar. Körs hos den som är värd.
-import { WEAPONS, NADES, LEVELS, CELL, MAP, cells, siteAt, solid, move, canSee, inSmoke, findPath } from './world.js';
+import { WEAPONS, LEVELS, CELL, MAP, cells, siteAt, solid, canSee, inSmoke } from './world.js';
+import { updateBot, botBuy, resetBot } from './bots.js';
 
 export const WIN_SCORE = 8;
 export const MAX_RELOADS = 3;
@@ -39,7 +40,6 @@ export function newRound(match) {
 
   const spawns = { attack: cells('T'), defend: cells('C') };
   const used = { attack: 0, defend: 0 };
-  const guards = ['A', 'B', 'A', 'B', 'A'];
 
   match.fighters.forEach(f => {
     const survived = f.alive;
@@ -47,18 +47,18 @@ export function newRound(match) {
     f.alive = true;
     f.health = 100;
     if (!survived) { f.primary = null; f.secondary = 'pistol'; f.armor = 0; f.nades = { he: 0, flash: 0, smoke: 0 }; }
-    if (!f.human) {
-      // Botar har ingen kassa: de får bättre vapen efter de första rundorna.
-      if (match.round >= 3) f.primary = pick([null, 'compact', 'smg', 'shotgun', 'carbine', 'rifle', 'rifle', 'silenced', 'scout'], match.random);
-      f.nades = { he: 0, flash: 0, smoke: 0 };
-      if (match.round >= 2 && match.random() < 0.3) f.nades[match.random() < 0.6 ? 'he' : 'flash'] = 1;
-      f.guard = pick(cells(guards[used[f.team]]), match.random);
-    }
     used[f.team]++;
     f.weapon = f.primary || f.secondary;
     f.stash = {}; // ammunition för vapnen man inte håller i
-    Object.assign(f, { jumpHeight: 0, jumpVelocity: 0, blind: 0, ammo: WEAPONS[f.weapon].mag, cooldown: 0, reloading: 0, reloads: MAX_RELOADS, seen: 0, shot: 0, use: false, path: [], think: 0, yaw: f.team === 'attack' ? Math.PI : 0 });
+    Object.assign(f, { jumpHeight: 0, jumpVelocity: 0, blind: 0, ammo: WEAPONS[f.weapon].mag, cooldown: 0, reloading: 0, reloads: MAX_RELOADS, shot: 0, use: false, pace: 0, lastX: f.x, lastZ: f.z, hitBy: undefined, yaw: f.team === 'attack' ? Math.PI : 0 });
   });
+
+  // Botarna handlar för sina egna pengar.
+  const slot = { attack: 0, defend: 0 };
+  for (const f of match.fighters) {
+    resetBot(match, f, slot[f.team]++);
+    if (!f.human) botBuy(match, f);
+  }
 }
 
 export const owns = (f, id) => id === 'knife' || f.primary === id || f.secondary === id || f.nades[id] > 0;
@@ -115,6 +115,7 @@ export function damage(match, attacker, target, amount) {
     target.armor = Math.max(0, target.armor - amount * 0.6);
   }
   target.health -= amount;
+  target.hitBy = attacker.id;
   if (target.health > 0) return;
   target.health = 0;
   target.alive = false;
@@ -176,7 +177,7 @@ export function act(match, f, action) {
   return false;
 }
 
-function throwNade(match, f, vx, vy, vz) {
+export function throwNade(match, f, vx, vy, vz) {
   const type = f.weapon;
   f.nades[type] = 0;
   delete f.stash[type];
@@ -238,68 +239,20 @@ export function leave(match, f) {
   f.human = false;
   f.use = false;
   f.name = `Bot ${f.id + 1}`;
-  f.guard = pick(cells('A'), match.random);
-  f.path = [];
-  f.think = 0;
+  resetBot(match, f, f.id % 5);
 }
 
 function endRound(match, winner, reason) {
   match.score[winner]++;
-  match.fighters.forEach(f => pay(f, f.team === winner ? MONEY.win : MONEY.loss));
+  match.fighters.forEach(f => {
+    f.lossStreak = f.team === winner ? 0 : (f.lossStreak || 0) + 1;
+    // Förluster i rad ger lite mer, så att man kan komma tillbaka.
+    pay(f, f.team === winner ? MONEY.win : MONEY.loss + Math.min(3, f.lossStreak - 1) * 400);
+  });
   match.phase = match.score[winner] >= WIN_SCORE ? 'over' : 'end';
   match.timer = 5;
   match.winner = winner;
   match.reason = reason;
-}
-
-function updateBot(match, bot, dt) {
-  const enemies = match.fighters.filter(f => f.alive && f.team !== bot.team);
-  const distance = f => Math.hypot(f.x - bot.x, f.z - bot.z);
-  const target = bot.blind > 0 ? null : enemies.filter(f => distance(f) < 45 && canSee(bot, f) && !inSmoke(bot, f, match.smokes)).sort((a, b) => distance(a) - distance(b))[0];
-  const gun = WEAPONS[bot.weapon];
-
-  if (target) {
-    bot.yaw = Math.atan2(target.x - bot.x, target.z - bot.z);
-    bot.seen += dt;
-    if (bot.team === 'defend') match.alert = { x: target.x, z: target.z };
-    // Ibland kastar en bot sin granat först.
-    const nade = NADES.find(id => bot.nades[id] > 0);
-    if (nade && bot.seen >= 0.2 && distance(target) > 9 && distance(target) < 22) {
-      const time = distance(target) / 14, held = bot.weapon;
-      equip(bot, nade);
-      throwNade(match, bot, (target.x - bot.x) / time, 6 * time - 1.4 / time, (target.z - bot.z) / time);
-      equip(bot, held);
-      return;
-    }
-    if (bot.seen >= match.level.reaction * (bot.team === 'defend' ? 0.6 : 1) && bot.cooldown <= 0 && bot.reloading <= 0 && bot.ammo > 0) {
-      bot.ammo--;
-      bot.cooldown = gun.delay * 2.2;
-      bot.shot = 0.12;
-      const chance = match.level.accuracy * Math.max(0.25, 1 - distance(target) / 60);
-      const edge = bot.team === 'defend' ? 1.45 : 1; // försvararen står beredd
-      const power = gun.pellets ? gun.pellets * Math.max(0, 1 - distance(target) / 22) : match.random() < 0.12 ? 2.5 : 0.8;
-      if (match.random() < chance * edge) damage(match, bot, target, gun.damage * power);
-    }
-    return; // står still och skjuter
-  }
-  bot.seen = Math.max(0, bot.seen - dt);
-
-  let goal = bot.guard;
-  if (match.bomb.planted) goal = match.bomb;
-  else if (bot.team === 'defend' && match.alert) goal = match.alert; // hjälp till där fienden syns
-  else if (bot.team === 'attack') goal = cells(match.target)[bot.id % 5];
-
-  bot.think -= dt;
-  if (bot.think <= 0) {
-    bot.path = findPath(bot, goal);
-    bot.think = 1 + match.random();
-  }
-  const next = bot.path[0] ?? goal;
-  const dx = next.x - bot.x, dz = next.z - bot.z, left = Math.hypot(dx, dz);
-  if (left < 0.4) { bot.path.shift(); return; }
-  const step = Math.min(left, 4.2 * dt);
-  bot.yaw = Math.atan2(dx, dz);
-  move(bot, dx / left * step, dz / left * step);
 }
 
 export function update(match, dt) {
@@ -318,6 +271,11 @@ export function update(match, dt) {
 
   for (const f of match.fighters) {
     if (!f.alive) continue;
+    // Hur fort figuren rör sig, så att andra kan höra stegen.
+    const moved = Math.hypot(f.x - f.lastX, f.z - f.lastZ);
+    f.pace += (Math.min(8, moved / Math.max(dt, 0.001)) - f.pace) * Math.min(1, dt * 6);
+    f.lastX = f.x;
+    f.lastZ = f.z;
     f.cooldown -= dt;
     f.blind = Math.max(0, f.blind - dt);
     if (f.jumpVelocity !== 0 || f.jumpHeight > 0) {
@@ -365,7 +323,7 @@ export function update(match, dt) {
 
 // Det som skickas till vännerna över nätet.
 export function snapshot(match) {
-  const fighters = match.fighters.map(({ path, guard, think, ...f }) => f);
+  const fighters = match.fighters.map(({ ai, hitBy, lastX, lastZ, ...f }) => f);
   const { phase, timer, score, round, bomb, events, winner, reason, nades, smokes, booms } = match;
   return { phase, timer, score, round, bomb, events, winner, reason, nades, smokes, booms, fighters };
 }

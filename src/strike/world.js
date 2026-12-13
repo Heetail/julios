@@ -95,9 +95,9 @@ export function inSmoke(a, b, smokes) {
 }
 
 export const LEVELS = {
-  easy: { name: 'Lätt', reaction: 0.9, accuracy: 0.16 },
-  medium: { name: 'Medel', reaction: 0.55, accuracy: 0.28 },
-  hard: { name: 'Svår', reaction: 0.3, accuracy: 0.45 }
+  easy: { name: 'Lätt', reaction: 0.75, accuracy: 0.22, head: 0.06, turn: 4 },
+  medium: { name: 'Medel', reaction: 0.48, accuracy: 0.34, head: 0.12, turn: 6 },
+  hard: { name: 'Svår', reaction: 0.28, accuracy: 0.48, head: 0.2, turn: 9 }
 };
 
 export const cellAt = (x, z) => MAP[Math.floor(z / CELL)]?.[Math.floor(x / CELL)] ?? '#';

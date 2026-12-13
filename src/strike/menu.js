@@ -89,7 +89,7 @@ export function shop(you, timeLeft) {
       <b>${armor ? 'Skyddsväst' : item.name}</b><em>${owned ? 'Ägs' : `$${price}`}</em></button>`;
   };
   return `<div class="s-shop">
-    <header><div><h2>Köpmeny</h2><p>Vinst $${MONEY.win} · Förlust $${MONEY.loss} · Utslagen $${MONEY.kill} (kniv $${WEAPONS.knife.kill})</p></div>
+    <header><div><h2>Köpmeny</h2><p>Vinst $${MONEY.win} · Förlust $${MONEY.loss}–${MONEY.loss + 1200} · Utslagen $${MONEY.kill} (kniv $${WEAPONS.knife.kill})</p></div>
       <div class="s-money">$${you.money}<small data-left>${Math.ceil(timeLeft)} s</small></div></header>
     <div class="s-items">${SHOP.map(([name, ids]) => `<div class="s-column"><h3>${name}</h3>${ids.map(card).join('')}</div>`).join('')}</div>
     <button type="button" class="s-primary" data-shop-close>Stäng (B)</button></div>`;
@@ -97,7 +97,7 @@ export function shop(you, timeLeft) {
 
 export function scoreboard(match, myId) {
   const rows = team => match.fighters.filter(f => f.team === team).sort((a, b) => b.kills - a.kills)
-    .map(f => `<tr class="${f.id === myId ? 'me' : ''} ${f.alive ? '' : 'down'}"><td>${escape(f.name)}</td><td>${f.kills}</td><td>${f.deaths}</td></tr>`).join('');
+    .map(f => `<tr class="${f.id === myId ? 'me' : ''} ${f.alive ? '' : 'down'}"><td>${escape(f.name)}</td><td>${team === match.fighters[myId].team ? `$${f.money}` : ''}</td><td>${f.kills}</td><td>${f.deaths}</td></tr>`).join('');
   return ['attack', 'defend'].map(team => `<table class="${team}"><caption>${team === 'attack' ? 'Anfall' : 'Försvar'} · ${match.score[team]}</caption>
-    <tr><th>Spelare</th><th>Utslagna</th><th>Ute</th></tr>${rows(team)}</table>`).join('');
+    <tr><th>Spelare</th><th>Pengar</th><th>Utslagna</th><th>Ute</th></tr>${rows(team)}</table>`).join('');
 }

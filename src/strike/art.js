@@ -459,6 +459,53 @@ export function createWorld(scene, map, cell, materials) {
     mark.receiveShadow = true;
   }
 
+  // Målade skyltar på väggarna, så att man hittar: [ruta x, ruta z, riktning mot gången, text]
+  const sign = (text, color) => {
+    const canvas = canvasOf(256), c = canvas.getContext('2d');
+    c.font = `900 ${text.length > 2 ? 52 : 190}px sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = color;
+    c.fillText(text, 128, 132, 240);
+    if (text.length < 2) { c.strokeStyle = color; c.lineWidth = 12; c.beginPath(); c.arc(128, 128, 112, 0, Math.PI * 2); c.stroke(); }
+    else { c.fillRect(30, 172, 196, 8); }
+    const map_ = new THREE.CanvasTexture(canvas);
+    map_.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({ map: map_, transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
+  };
+  const marks = { A: sign('A', '#b3321f'), B: sign('B', '#b3321f') };
+  // Sätter en skylt på den vägg som ligger närmast en öppen ruta.
+  const hang = (cx, cz, mat, size) => {
+    for (let reach = 1; reach < 9; reach++) {
+      for (const [dx, dz] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
+        if (map[cz + dz * reach]?.[cx + dx * reach] !== '#') continue;
+        const mesh = shape(new THREE.PlaneGeometry(size, size), mat, scene,
+          (cx + 0.5 + dx * (reach - 0.5)) * cell - dx * 0.06, 2.45, (cz + 0.5 + dz * (reach - 0.5)) * cell - dz * 0.06, false);
+        mesh.rotation.y = Math.atan2(-dx, -dz);
+        return;
+      }
+    }
+  };
+  hang(27, 5, marks.A, 2.4);
+  hang(30, 7, marks.A, 2.4);
+  hang(2, 7, marks.B, 2.4);
+  hang(5, 4, marks.B, 2.4);
+  for (const [cx, cz, text] of [[16, 1, 'CT'], [16, 25, 'T'], [10, 1, 'MARKNAD'], [16, 17, 'MITTEN'], [25, 23, 'RAMPEN'], [30, 17, 'PALATSET'], [3, 18, 'LÄGENHETER'], [22, 12, 'TILL A'], [10, 11, 'TILL B']]) {
+    hang(cx, cz, sign(text.padEnd(3, ' '), '#3d2a18'), 2.6);
+  }
+
+  // Linor med tygvimplar tvärs över gångarna
+  const rope = material('#2a2018');
+  for (const [x, z, span, alongX] of [[14, 13, 5, true], [14, 18, 5, true], [2, 16, 3, true], [28, 19, 4, true], [6, 22, 3, false], [23, 3, 3, false]]) {
+    const length = span * cell, px = (x + (alongX ? span / 2 : 0.5)) * cell, pz = (z + (alongX ? 0.5 : span / 2)) * cell;
+    block(px, 4.35, pz, alongX ? length : 0.025, 0.025, alongX ? 0.025 : length, rope, scene, false);
+    for (let i = 1; i < span * 3; i++) {
+      const offset = i / (span * 3) * length - length / 2;
+      const flag = shape(new THREE.PlaneGeometry(0.42, 0.55), cloths[i % 3], scene, px + (alongX ? offset : 0), 4.05, pz + (alongX ? 0 : offset));
+      flag.rotation.set((random() - 0.5) * 0.4, alongX ? 0 : Math.PI / 2, (random() - 0.5) * 0.25);
+    }
+  }
+
   // Staden utanför muren: hus, kupoler, torn och palmer
   const houses = materials.walls.slice(2);
   const glass = material('#2c4154', { metalness: 0.8, roughness: 0.15 });
