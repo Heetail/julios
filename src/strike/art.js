@@ -142,6 +142,34 @@ export function createSoldier(team) {
   soft(0.08, 1.23, 0.98, 0.05, 0.05, 0.32, dark, group);
   soft(0.08, 1.04, 0.55, 0.08, 0.2, 0.12, dark, group);
 
+  // Extra tactical equipment: helmet shell, visor, face cover and plate pouches.
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.23, 24, 18), vest);
+  helmet.position.set(0, 1.88, -0.015);
+  helmet.scale.set(1, 0.72, 1.08);
+  helmet.castShadow = true;
+  group.add(helmet);
+  const helmetBand = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.022, 8, 24), dark);
+  helmetBand.position.set(0, 1.83, 0);
+  helmetBand.rotation.x = Math.PI / 2;
+  group.add(helmetBand);
+  [-0.075, 0.075].forEach(x => {
+    soft(x, 1.77, 0.235, 0.09, 0.065, 0.035, dark, group);
+    soft(x, 1.775, 0.255, 0.065, 0.035, 0.012, new THREE.MeshPhysicalMaterial({ color: '#294354', metalness: 0.55, roughness: 0.16, clearcoat: 0.8 }), group);
+  });
+  soft(0, 1.63, 0.2, 0.27, 0.17, 0.15, dark, group);
+  soft(0, 1.56, 0.19, 0.2, 0.045, 0.08, uniform, group);
+  [-0.2, 0, 0.2].forEach(x => {
+    soft(x, 1.02, 0.27, 0.15, 0.19, 0.13, uniform, group);
+    soft(x, 1.02, 0.342, 0.12, 0.035, 0.018, dark, group);
+  });
+  soft(0, 1.25, -0.24, 0.43, 0.52, 0.22, vest, group);
+  soft(0, 1.53, -0.23, 0.3, 0.13, 0.2, uniform, group);
+  [-0.4, 0.4].forEach(x => soft(x, 1.42, 0.02, 0.23, 0.24, 0.27, vest, group).rotation.z = x * 0.22);
+  legs.forEach(leg => {
+    soft(0, -0.42, 0.145, 0.29, 0.22, 0.09, vest, leg);
+    soft(0, -0.67, -0.12, 0.25, 0.18, 0.09, dark, leg);
+  });
+
   group.userData.legs = legs;
   return group;
 }
@@ -173,6 +201,18 @@ export function createViewWeapon(type) {
     tube(0, 0.12, 0, 0.036, 0.34, black, group);
     tube(0, 0.12, -0.18, 0.048, 0.06, black, group);
     add(0, 0.07, 0, 0.02, 0.05, 0.1, metal);
+  }
+  // Detailed upper rail, iron sights, magazine base and muzzle brake.
+  add(0, 0.065, -0.02, 0.045, 0.025, length * 0.82, black);
+  add(0, 0.09, -length / 2 + 0.02, 0.035, 0.045, 0.035, metal);
+  add(0, 0.085, length / 2 - 0.04, 0.045, 0.05, 0.04, metal);
+  add(0.048, 0.018, -0.015, 0.012, 0.045, 0.13, black);
+  add(0.048, -0.01, -0.015, 0.012, 0.018, 0.1, metal);
+  add(0, -0.17, length / 2 - 0.15, 0.065, 0.2, 0.12, black);
+  add(0, -0.23, length / 2 - 0.15, 0.055, 0.035, 0.1, metal);
+  if (type === 'sniper') {
+    add(0, 0.16, 0.02, 0.12, 0.06, 0.2, black);
+    add(0, 0.16, -0.08, 0.09, 0.075, 0.06, metal);
   }
   add(0.01, -0.12, length / 2 - 0.05, 0.1, 0.11, 0.12, glove);
   add(0.09, -0.19, length / 2 + 0.16, 0.12, 0.12, 0.42, sleeve).rotation.set(0.3, 0.35, 0);
