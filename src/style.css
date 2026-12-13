@@ -640,3 +640,20 @@ body[data-theme="light"] .editor-text{background:#fff;color:#211b34}
 .strike-health{height:7px;border:1px solid #ffffff55;background:#101820}
 .strike-message{padding:8px;background:#101820bb;color:#f3c77f}
 @media(max-width:650px){.strike-main{grid-template-columns:135px minmax(0,1fr)}.strike-header{padding:0 14px}.strike-nav{padding:22px 8px}.strike-feature{padding:22px 18px}.strike-feature-art{left:15%;opacity:.55}.strike-footer{padding:0 10px;font-size:7px}.strike-online{display:none}.strike-brand{font-size:13px}}
+
+
+/* JuliStrike online rooms */
+.strike-online-form,.strike-online-room{width:min(440px,90vw);margin:22px auto;padding:22px;border:1px solid #d5a35d55;border-radius:6px;background:linear-gradient(145deg,#18232dcc,#0b1118ee);box-shadow:0 18px 55px #0007;text-align:left}
+.strike-online-form label,.strike-online-room>span{display:block;margin:0 0 8px;color:#d9a85e;font-size:9px;letter-spacing:1.7px}
+.strike-online-form input{display:block;width:100%;margin:0 0 12px;padding:13px 14px;border:1px solid #ffffff24;border-radius:3px;background:#070d14;color:#f2f4f5;outline:none}
+.strike-online-form input:focus{border-color:#d9a85e;box-shadow:0 0 0 2px #d9a85e22}
+.strike-online-form button,.strike-online-room button{display:block;width:100%;margin:9px 0;padding:13px 16px;border:1px solid #d9a85e;border-radius:3px;background:#d49b4b;color:#111820;font-size:10px;font-weight:800;letter-spacing:1.2px}
+.strike-online-form button:hover,.strike-online-room button:hover{background:#f0bb70}
+.strike-online-form small,.strike-online-room small{display:block;margin-top:12px;color:#aab5bc;font-size:11px;line-height:1.5}
+.strike-online-separator{margin:18px 0;color:#82909a;font-size:9px;letter-spacing:1.4px;text-align:center}
+.strike-online-room{text-align:center}
+.strike-online-room strong{display:block;margin:8px 0;color:#f3c77f;font-size:42px;letter-spacing:9px}
+.strike-online-room #strike-online-players{margin:16px 0;padding:12px;border:1px solid #ffffff1a;background:#ffffff08;color:#c5d0d6;font-size:12px}
+.strike-online-room button.secondary{border-color:#ffffff30;background:#ffffff12;color:#e7edf1}
+.strike-menu input{font:inherit}
+@media(max-width:600px){.strike-online-form,.strike-online-room{width:100%;padding:16px}.strike-online-room strong{font-size:32px;letter-spacing:6px}}
