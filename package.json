@@ -17,7 +17,8 @@
     "electron-builder": "^25.1.8",
     "vite": "^6.1.0",
     "wait-on": "^8.0.2",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "@supabase/supabase-js": "^2.91.0"
   },
   "build": {
     "appId": "se.julios.desktop",
@@ -49,7 +50,6 @@
     }
   },
   "dependencies": {
-    "electron-updater": "^6.3.9",
-    "@supabase/supabase-js": "^2.91.0"
+    "electron-updater": "^6.3.9"
   }
 }

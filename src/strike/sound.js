@@ -1,7 +1,7 @@
 // Alla ljud skapas i koden, så inga ljudfiler behövs.
 export function createSound() {
   const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return { shot() {}, step() {}, reload() {}, hit() {}, beep() {}, boom() {}, resume() {}, close() {} };
+  if (!Audio) return { setVolume() {}, shot() {}, step() {}, reload() {}, hit() {}, beep() {}, boom() {}, resume() {}, close() {} };
 
   const ctx = new Audio();
   const master = ctx.createGain();
@@ -41,6 +41,7 @@ export function createSound() {
   }
 
   return {
+    setVolume(value) { master.gain.value = value * 0.6; },
     shot(weapon, distance = 0, pan = 0) {
       const volume = 1 / (1 + distance / 8);
       const [length, frequency, bass] = { pistol: [0.16, 3200, 180], smg: [0.11, 4000, 210], rifle: [0.22, 2600, 140], sniper: [0.55, 1900, 90] }[weapon];

@@ -15,6 +15,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      backgroundThrottling: false, // värden fortsätter även med minimerat fönster
       preload: path.join(__dirname, 'preload.cjs')
     }
   });

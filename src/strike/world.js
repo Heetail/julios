@@ -1,28 +1,68 @@
 // Spelets regler, karta och botar. Ingen grafik här.
 export const CELL = 3;
 
+// Banan "Hägring", inspirerad av Mirage men egen.
 // # vägg, x låda, A/B bombplatser, T anfallarnas start, C försvararnas start
 export const MAP = [
-  '#########################',
-  '#AAA   #    CCC  #   BBB#',
-  '#AxA   #    CCC  #   BxB#',
-  '#AAA         #       BBB#',
-  '#      #     #   #      #',
-  '###  ###  x  #   ###  ###',
-  '#      #     x   #      #',
-  '#  x   ####     ##   x  #',
-  '#      #    #    #      #',
-  '##  ####  x # x  ####  ##',
-  '#         ###           #',
-  '#   x   #       #   x   #',
-  '#       #   x   #       #',
-  '#####  ####   ####  #####',
-  '#          TTT          #',
-  '#     x    TTT    x     #',
-  '#########################'
+  '#################################',
+  '######               ############',
+  '######         CCCC  ############',
+  '#              CCCC     #########',
+  '#      x  ###   x               #',
+  '#  BBBB   ###           x     x #',
+  '#  BxBB   #####   ###    AAAA   #',
+  '#  BBBB   #####   ###    AxAA   #',
+  '#  BBBB x   ###   ###    AAAA   #',
+  '# x         ###   ###    AAAAx  #',
+  '#           ##     ##           #',
+  '###  #### x                     #',
+  '##   ####            x  ###   ###',
+  '##   #########          ###   ###',
+  '##   #########     ########     #',
+  '##   #########x    #########    #',
+  '##                 #########    #',
+  '## x               #########    #',
+  '##   #########    x######### x  #',
+  '##   #########     #########    #',
+  '##   #########     #########    #',
+  '##   ##########   ##########    #',
+  '##                    ######    #',
+  '##          x TTTTT x          ##',
+  '##            TTTTT            ##',
+  '###########                    ##',
+  '#################################'
 ];
 export const W = MAP[0].length;
 export const H = MAP.length;
+
+// Platsnamn: [namn, x0, z0, x1, z1] i rutor
+const ZONES = [
+  ['T-bas', 11, 22, 21, 25],
+  ['CT-bas', 13, 1, 20, 5],
+  ['A', 23, 4, 31, 11],
+  ['B', 1, 3, 9, 10],
+  ['CT-gången', 21, 3, 23, 5],
+  ['Marknaden', 6, 1, 13, 3],
+  ['Fönstret', 15, 6, 17, 9],
+  ['Mitten', 14, 10, 18, 20],
+  ['Mitten', 15, 21, 17, 22],
+  ['Djungeln', 21, 6, 23, 8],
+  ['Förbindelsen', 19, 11, 23, 13],
+  ['Förbindelsen', 21, 9, 23, 10],
+  ['Kattgången', 9, 11, 13, 12],
+  ['Kattgången', 9, 8, 11, 10],
+  ['Baksidan', 2, 22, 11, 24],
+  ['Lägenheterna', 2, 12, 4, 21],
+  ['Lägenheterna', 3, 11, 4, 11],
+  ['Rampen', 21, 23, 30, 25],
+  ['Palatset', 28, 14, 31, 22],
+  ['Rampen', 27, 12, 29, 13],
+  ['Undergången', 5, 16, 13, 17]
+];
+export function zoneAt(x, z) {
+  const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+  return ZONES.find(([, x0, z0, x1, z1]) => cx >= x0 && cx <= x1 && cz >= z0 && cz <= z1)?.[0] ?? '';
+}
 
 export const WEAPONS = {
   pistol: { name: 'Pistol', price: 0, damage: 28, delay: 0.22, mag: 12, reload: 1.4, spread: 0.014, auto: false },
