@@ -2,6 +2,18 @@
 import { WEAPONS, LEVELS, cells, siteAt, move, canSee, findPath } from './world.js';
 
 export const WIN_SCORE = 8;
+export const MAX_RELOADS = 3;
+
+// Du får bara ladda om tre gånger per runda. Botarna har ingen gräns.
+export function reload(f) {
+  if (!f.alive || f.reloading > 0 || f.ammo >= WEAPONS[f.weapon].mag) return false;
+  if (f.human) {
+    if (f.reloads <= 0) return false;
+    f.reloads--;
+  }
+  f.reloading = WEAPONS[f.weapon].reload;
+  return true;
+}
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 
 export function createMatch(level = 'medium', random = Math.random) {
@@ -21,7 +33,7 @@ export function createMatch(level = 'medium', random = Math.random) {
 export function newRound(match) {
   match.round++;
   match.phase = 'buy';
-  match.timer = 8;
+  match.timer = 15;
   match.bomb = { planted: false, x: 0, z: 0, fuse: 35, progress: 0, defuse: 0, site: null };
   match.target = pick(['A', 'B'], match.random);
 
@@ -41,7 +53,7 @@ export function newRound(match) {
       f.guard = pick(cells(guards[used[f.team]]), match.random);
     }
     used[f.team]++;
-    Object.assign(f, { ammo: WEAPONS[f.weapon].mag, cooldown: 0, reloading: 0, seen: 0, path: [], think: 0, yaw: f.team === 'attack' ? 0 : Math.PI });
+    Object.assign(f, { ammo: WEAPONS[f.weapon].mag, cooldown: 0, reloading: 0, reloads: MAX_RELOADS, seen: 0, path: [], think: 0, yaw: f.team === 'attack' ? 0 : Math.PI });
   });
 }
 
@@ -52,6 +64,7 @@ export function buy(match, id) {
   you.weapon = id;
   you.ammo = item.mag;
   you.reloading = 0;
+  you.reloads = MAX_RELOADS;
   return true;
 }
 
@@ -134,7 +147,7 @@ export function update(match, dt, input = {}) {
       f.reloading -= dt;
       if (f.reloading <= 0) f.ammo = WEAPONS[f.weapon].mag;
     } else if (f.ammo <= 0) {
-      f.reloading = WEAPONS[f.weapon].reload;
+      reload(f);
     }
     if (!f.human) updateBot(match, f, dt);
   }

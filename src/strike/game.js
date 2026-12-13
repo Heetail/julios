@@ -1,7 +1,10 @@
 // Grafik, styrning och gränssnitt för JuliStrike.
 import * as THREE from 'three';
 import { MAP, W, H, CELL, WEAPONS, move, wallDistance, siteAt } from './world.js';
-import { createMatch, update, buy, damage, WIN_SCORE } from './match.js';
+import { createMatch, update, buy, damage, reload, WIN_SCORE, MAX_RELOADS } from './match.js';
+import { load, save, openCase, SKINS, RARITIES, CASE_PRICE } from './inventory.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { applySkin, createDecorations, createFlash } from './art.js';
 import { block, createMaterials, createSoldier, createViewWeapon, sky } from './art.js';
 import { createSound } from './sound.js';
 
@@ -21,8 +24,10 @@ export function startStrike(root) {
         <div class="strike-health"><i></i></div>
         <div class="strike-message"></div>
         <div class="strike-buy"></div>
+        <div class="strike-hint"></div>
         <div class="strike-status"></div>
       </div>
+      <div class="strike-shop hidden"></div>
       <div class="strike-menu"></div>
     </div>`;
 
@@ -53,6 +58,10 @@ export function startStrike(root) {
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, far: 120 });
   sun.shadow.bias = -0.0005;
   scene.add(sun, sun.target);
+  // Reflektioner i metall
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.35;
 
   // Kartan
   const materials = createMaterials(W * CELL, H * CELL);
@@ -70,6 +79,8 @@ export function startStrike(root) {
     const w = (Math.max(...xs) - Math.min(...xs) + 1) * CELL, d = (Math.max(...zs) - Math.min(...zs) + 1) * CELL;
     block(Math.min(...xs) * CELL + w / 2, 0.01, Math.min(...zs) * CELL + d / 2, w, 0.02, d, materials.sites[letter], scene).castShadow = false;
   }
+
+  createDecorations(scene, MAP, CELL);
 
   // Figurer
   let models = [];
@@ -90,14 +101,28 @@ export function startStrike(root) {
   const gun = new THREE.Group();
   const weapons = Object.fromEntries(Object.keys(WEAPONS).map(id => [id, createViewWeapon(id)]));
   gun.add(...Object.values(weapons));
-  const flashMaterial = new THREE.MeshBasicMaterial({ color: '#ffd36b', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-  const flash = block(0, 0.015, 0, 0.11, 0.11, 0.16, flashMaterial, gun, false);
+  const flash = createFlash();
+  gun.add(flash);
   const flashLight = new THREE.PointLight('#ffb347', 0, 9);
   gun.add(flashLight);
   gun.position.set(0.22, -0.2, -0.55);
   const fill = new THREE.PointLight('#ffffff', 0.3, 1.6);
   fill.position.set(-0.4, 0.3, -0.2);
   camera.add(gun, fill);
+  const inventory = load();
+  const dress = () => Object.entries(weapons).forEach(([id, model]) => applySkin(model, SKINS.find(s => s.id === inventory.equipped[id])));
+  dress();
+  const brass = new THREE.MeshStandardMaterial({ color: '#d8a640', metalness: 0.9, roughness: 0.3 });
+  const shellShape = new THREE.CylinderGeometry(0.012, 0.012, 0.05, 8);
+  function ejectShell() {
+    const shell = new THREE.Mesh(shellShape, brass.clone());
+    shell.position.copy(gun.localToWorld(new THREE.Vector3(0.06, 0.03, 0)));
+    shell.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+    const right = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation);
+    effects.push({ object: shell, life: 0.6, gravity: 9, speed: right.multiplyScalar(1.6).add(new THREE.Vector3(0, 1.6, 0)) });
+    scene.add(shell);
+  }
+  let shopOpen = false, aiming = false, aim = 0, spin = 0, kills = 0, paid = 0, opening = 0;
   scene.add(camera);
 
   // Spårljus och träffmärken
@@ -125,6 +150,7 @@ export function startStrike(root) {
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
       e.life -= dt;
+      if (e.gravity) e.speed.y -= e.gravity * dt;
       if (e.speed) e.object.position.addScaledVector(e.speed, dt);
       if (e.life > 0) continue;
       scene.remove(e.object);
@@ -138,19 +164,104 @@ export function startStrike(root) {
   let match = null, yaw = 0, pitch = 0, recoil = 0, round = 0, firing = false, scoped = false, locked = false, last = 0, shownBuy = '';
   const keys = new Set();
 
-  function showMenu(title, text) {
+  const wallet = () => `<div class="strike-coins">🪙 ${inventory.coins} mynt</div>`;
+  const back = '<button type="button" class="secondary" data-screen="main">← Tillbaka</button>';
+
+  function showScreen(name, title = '', text = '') {
+    const screens = {
+      main: () => `<div class="strike-logo">JULI<span>STRIKE</span></div>${wallet()}
+        <div class="strike-list">
+          <button type="button" data-screen="play">▶ Spela</button>
+          <button type="button" data-screen="cases">📦 Cases</button>
+          <button type="button" data-screen="skins">🎨 Mina skins</button>
+          <button type="button" data-screen="help">⌨ Styrning</button>
+        </div>`,
+      play: () => `<h2>Välj svårighet</h2><p>Du och fyra botar mot fem botar. Först till ${WIN_SCORE} rundor.</p>
+        <div class="strike-list">
+          <button type="button" data-level="easy">Lätt</button>
+          <button type="button" data-level="medium">Medel</button>
+          <button type="button" data-level="hard">Svår</button>
+        </div>${back}`,
+      help: () => `<h2>Styrning</h2><p class="strike-help">WASD gå · Shift smyg · Mus sikta<br>Vänsterklick skjut · Högerklick sikta in<br>
+        R ladda om (högst ${MAX_RELOADS} gånger per runda)<br>B köpmeny i början av rundan · 1–4 snabbköp<br>Håll E för att plantera bomben · Esc paus</p>${back}`,
+      cases: () => `<h2>📦 JuliCase</h2>${wallet()}
+        <div class="strike-reel"><div class="strike-strip"></div></div>
+        <p class="strike-result">Du tjänar mynt när du spelar: 10 per utslagen, 25 per vunnen runda och 100 per vunnen match.</p>
+        <button type="button" data-open-case ${inventory.coins < CASE_PRICE ? 'disabled' : ''}>Öppna (${CASE_PRICE} mynt)</button>
+        <p class="strike-help">${Object.values(RARITIES).map(r => `<b style="color:${r.color}">${r.name} ${Math.round(r.chance * 100)} %</b>`).join(' · ')}</p>${back}`,
+      skins: () => `<h2>Mina skins</h2><p>${inventory.skins.length} av ${SKINS.length}. Klicka för att använda.</p>
+        <div class="strike-grid">${SKINS.filter(s => inventory.skins.includes(s.id)).map(s => `
+          <button type="button" class="strike-item ${inventory.equipped[s.weapon] === s.id ? 'selected' : ''}" data-equip="${s.id}" style="--rarity:${RARITIES[s.rarity].color}">
+            <i style="background:linear-gradient(135deg,${s.colors[0]},${s.colors[1]})"></i>${WEAPONS[s.weapon].name}<br><b>${s.name}</b></button>`).join('') || '<p>Inga ännu. Öppna ett case!</p>'}</div>${back}`,
+      pause: () => `<h2>${title}</h2><p>${text}</p><div class="strike-list">
+        <button type="button" data-resume>Fortsätt</button>
+        <button type="button" class="secondary" data-quit>Lämna matchen</button></div>`,
+      result: () => `<h2>${title}</h2><p>${text}</p>${wallet()}<button type="button" data-quit>Till startmenyn</button>`
+    };
+    menu.innerHTML = screens[name]();
     menu.classList.remove('hidden');
-    menu.innerHTML = `
-      <h2>🎯 JuliStrike</h2><p><b>${title}</b></p><p>${text}</p>
-      ${match && match.phase !== 'over' ? '<button type="button" data-resume>Fortsätt</button>' : ''}
-      <div class="strike-levels">
-        <button type="button" data-level="easy">Ny match: Lätt</button>
-        <button type="button" data-level="medium">Medel</button>
-        <button type="button" data-level="hard">Svår</button>
-      </div>
-      <p class="strike-help">WASD gå · Mus sikta och skjut · Högerklick kikarsikte · Shift smyg · R ladda om<br>
-      1–4 köp vapen · Håll E för att plantera bomben på en röd plats · Esc pausa</p>`;
   }
+
+  const card = s => `<div class="strike-item" style="--rarity:${RARITIES[s.rarity].color}">
+    <i style="background:linear-gradient(135deg,${s.colors[0]},${s.colors[1]})"></i>${WEAPONS[s.weapon].name}<br><b>${s.name}</b></div>`;
+
+  function spinCase() {
+    if (opening) return;
+    const result = openCase(inventory);
+    if (!result) return;
+    save(inventory); // vinsten sparas direkt, även om fönstret stängs
+    const strip = menu.querySelector('.strike-strip');
+    const items = Array.from({ length: 30 }, () => SKINS[Math.floor(Math.random() * SKINS.length)]);
+    items[25] = result.skin;
+    strip.innerHTML = items.map(card).join('');
+    strip.style.transition = 'none';
+    strip.style.transform = 'translateX(0)';
+    const reel = strip.parentElement, target = strip.children[25];
+    const distance = target.offsetLeft + target.offsetWidth / 2 - reel.clientWidth / 2;
+    strip.getBoundingClientRect();
+    strip.style.transition = 'transform 3.5s cubic-bezier(.1,.7,.2,1)';
+    strip.style.transform = `translateX(${-distance}px)`;
+    menu.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    opening = setTimeout(() => {
+      opening = 0;
+      menu.querySelectorAll('button').forEach(b => { b.disabled = false; });
+      menu.querySelector('[data-open-case]').disabled = inventory.coins < CASE_PRICE;
+      menu.querySelector('.strike-coins').textContent = `🪙 ${inventory.coins} mynt`;
+      menu.querySelector('.strike-result').innerHTML = `<b style="color:${RARITIES[result.skin.rarity].color}">${WEAPONS[result.skin.weapon].name} | ${result.skin.name}</b> ${result.duplicate ? '– den har du redan, du får 40 mynt tillbaka.' : '– ny i din samling!'}`;
+      sound.beep();
+    }, 3600);
+  }
+
+  // Köpmenyn
+  function drawShop() {
+    const you = match.fighters[0], shop = $('shop');
+    shop.innerHTML = `<h2>Köp vapen</h2><p>$${match.money} · <span data-left></span> s kvar</p>
+      <div class="strike-grid">${Object.entries(WEAPONS).map(([id, w], i) => `
+        <button type="button" class="strike-item ${you.weapon === id ? 'selected' : ''}" data-buy="${id}" ${you.weapon !== id && match.money < w.price ? 'disabled' : ''}>
+          <b>${i + 1}. ${w.name}</b><br>$${w.price}<br><small>Skada ${w.damage} · ${w.mag} skott</small></button>`).join('')}</div>
+      <button type="button" data-shop-close>Klar (B)</button>`;
+    shop.querySelector('[data-left]').textContent = Math.ceil(match.timer);
+  }
+  function openShop() {
+    if (shopOpen || match.phase !== 'buy' || !match.fighters[0].alive) return;
+    shopOpen = true;
+    keys.clear();
+    firing = aiming = false;
+    drawShop();
+    $('shop').classList.remove('hidden');
+    document.exitPointerLock();
+  }
+  function closeShop() {
+    shopOpen = false;
+    $('shop').classList.add('hidden');
+    lock();
+  }
+  $('shop').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.buy) { if (buy(match, button.dataset.buy)) { sound.reload(); scoped = false; drawShop(); } }
+    else closeShop();
+  });
 
   function lock() {
     if (!document.fullscreenElement) box.requestFullscreen?.().catch(() => {});
@@ -159,13 +270,31 @@ export function startStrike(root) {
 
   menu.addEventListener('click', event => {
     const button = event.target.closest('button');
-    if (!button) return;
-    if (button.dataset.level) {
-      match = createMatch(button.dataset.level);
+    if (!button || button.disabled) return;
+    const data = button.dataset;
+    sound.resume();
+
+    if (data.screen) return showScreen(data.screen);
+    if ('openCase' in data) return spinCase();
+    if (data.equip) {
+      const chosen = SKINS.find(s => s.id === data.equip);
+      if (inventory.equipped[chosen.weapon] === chosen.id) delete inventory.equipped[chosen.weapon];
+      else inventory.equipped[chosen.weapon] = chosen.id;
+      save(inventory);
+      dress();
+      return showScreen('skins');
+    }
+    if ('quit' in data) {
+      match = null;
+      hud.classList.add('hidden');
+      return showScreen('main');
+    }
+    if (data.level) {
+      match = createMatch(data.level);
       createModels(match);
       round = 0;
+      kills = paid = 0;
     }
-    sound.resume();
     menu.classList.add('hidden');
     hud.classList.remove('hidden');
     box.focus();
@@ -175,11 +304,12 @@ export function startStrike(root) {
 
   const onLock = () => {
     locked = document.pointerLockElement === canvas;
-    if (!locked && match && match.phase !== 'over') {
+    if (!locked && !shopOpen && match && match.phase !== 'over' && menu.classList.contains('hidden')) {
       keys.clear();
       firing = false;
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      showMenu('Paus', 'Klicka på Fortsätt för att spela vidare.');
+      aiming = scoped = false;
+      showScreen('pause', 'Paus', 'Matchen väntar.');
     }
   };
   const onMouse = event => {
@@ -192,10 +322,20 @@ export function startStrike(root) {
     if (!locked) return;
     event.preventDefault();
     if (event.button === 0) { firing = true; shoot(); }
-    if (event.button === 2 && match.fighters[0].weapon === 'sniper') scoped = !scoped;
+    if (event.button === 2) {
+      if (match.fighters[0].weapon === 'sniper') scoped = !scoped;
+      else aiming = true;
+    }
   };
-  const onUp = () => { firing = false; };
+  const onUp = event => { if (event.button === 2) aiming = false; else firing = false; };
   const onKey = event => {
+    if (shopOpen && event.type === 'keydown') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.code === 'KeyB' || event.code === 'Escape') closeShop();
+      else if (buy(match, Object.keys(WEAPONS)[Number(event.key) - 1])) { sound.reload(); drawShop(); }
+      return;
+    }
     if (!locked) return;
     // Spelet tar tangenterna så att inget annat i JuliOS reagerar.
     event.preventDefault();
@@ -205,7 +345,8 @@ export function startStrike(root) {
     const you = match.fighters[0];
     const choice = Object.keys(WEAPONS)[Number(event.key) - 1];
     if (choice && you.alive && buy(match, choice)) scoped = false;
-    if (event.code === 'KeyR' && you.ammo < WEAPONS[you.weapon].mag && you.reloading <= 0) you.reloading = WEAPONS[you.weapon].reload;
+    if (event.code === 'KeyB') openShop();
+    if (event.code === 'KeyR') reload(you);
   };
   const events = [['pointerlockchange', onLock], ['mousemove', onMouse], ['mousedown', onDown], ['mouseup', onUp], ['keydown', onKey], ['keyup', onKey]];
   events.forEach(([name, handler]) => document.addEventListener(name, handler, true));
@@ -224,10 +365,13 @@ export function startStrike(root) {
     you.cooldown = weapon.delay;
     sound.shot(you.weapon);
     flashTime = 0.05;
+    ejectShell();
+    yaw += (Math.random() - 0.5) * (weapon.auto ? 0.012 : 0.004);
     kick = Math.min(1, kick + (weapon.auto ? 0.45 : 1));
 
     const moving = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].some(k => keys.has(k));
-    const spread = (scoped ? 0.001 : weapon.spread) * (moving ? 2.5 : 1);
+    const spread = (scoped ? 0.001 : weapon.spread * (aiming ? 0.45 : 1) + spin) * (moving ? 2.5 : 1);
+    spin = Math.min(0.035, spin + weapon.spread * 0.5);
     const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
     dir.x += (Math.random() - 0.5) * spread * 2;
     dir.y += (Math.random() - 0.5) * spread * 2;
@@ -300,7 +444,7 @@ export function startStrike(root) {
     $('top').textContent = `Ditt lag ${match.score.attack}  ·  ${clock}  ·  ${match.score.defend} Fiender   (först till ${WIN_SCORE})`;
     $('health').firstElementChild.style.width = `${Math.max(0, you.health)}%`;
     $('hurt').style.opacity = hurt;
-    $('status').textContent = `❤ ${Math.ceil(you.health)}   $${match.money}   ${weapon.name}  ${you.reloading > 0 ? 'laddar om…' : `${you.ammo}/${weapon.mag}`}`;
+    $('status').textContent = `❤ ${Math.ceil(you.health)}   $${match.money}   ${weapon.name}  ${you.reloading > 0 ? 'laddar om…' : `${you.ammo}/${weapon.mag}`}   ⟳ ${you.reloads}`;
     $('feed').textContent = match.events.slice(-4).join('\n');
 
     let message = '';
@@ -311,9 +455,10 @@ export function startStrike(root) {
     else if (bomb.planted) message = `Skydda bomben på ${bomb.site}!`;
     $('message').textContent = message;
 
-    const shop = match.phase === 'buy' && you.alive
-      ? `Köp (tryck siffran)\n${Object.entries(WEAPONS).map(([id, w], i) => `${i + 1}. ${w.name}  $${w.price}${you.weapon === id ? '  ✓' : ''}`).join('\n')}\nStart om ${Math.ceil(match.timer)} s` : '';
+    const shop = match.phase === 'buy' && you.alive ? `Tryck B för att köpa · start om ${Math.ceil(match.timer)} s` : '';
     if (shop !== shownBuy) $('buy').textContent = shownBuy = shop;
+    $('hint').textContent = you.alive && you.ammo <= 0 && you.reloading <= 0 && you.reloads <= 0 ? 'Slut på ammunition!' : '';
+    $('cross').style.visibility = aiming ? 'hidden' : 'visible';
     $('scope').classList.toggle('hidden', !scoped);
   }
 
@@ -338,11 +483,16 @@ export function startStrike(root) {
       camera.aspect = width / height;
     }
     if (!match) return;
+    if (shopOpen) {
+      if (match.phase !== 'buy') closeShop();
+      else $('shop').querySelector('[data-left]').textContent = Math.ceil(match.timer);
+    }
 
     if (menu.classList.contains('hidden')) {
       const you = match.fighters[0];
       moved = false;
       walk(dt);
+      spin = Math.max(0, spin - dt * 0.09);
       if (firing && WEAPONS[you.weapon].auto) shoot();
       update(match, dt, { use: keys.has('KeyE') });
       if (match.round !== round) { // ny runda
@@ -350,10 +500,19 @@ export function startStrike(root) {
         yaw = 0; pitch = 0; scoped = false; health = 100;
         holes.splice(0).forEach(hole => scene.remove(hole));
       }
+      // Mynt för utslagna och vunna rundor
+      const downed = match.events.filter(text => text.startsWith('Du ⌖')).length;
+      if (downed > kills) { inventory.coins += (downed - kills) * 10; kills = downed; save(inventory); }
+      const finished = match.phase === 'end' || match.phase === 'over';
+      if (finished && match.round > paid) {
+        paid = match.round;
+        if (match.winner === 'attack') inventory.coins += match.phase === 'over' ? 125 : 25;
+        save(inventory);
+      }
       if (match.phase === 'over') {
         if (locked) document.exitPointerLock();
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        showMenu(match.winner === 'attack' ? 'Du vann matchen! 🏆' : 'Du förlorade matchen.', `${match.score.attack} – ${match.score.defend}`);
+        showScreen('result', match.winner === 'attack' ? 'Du vann matchen! 🏆' : 'Du förlorade matchen.', `${match.score.attack} – ${match.score.defend}`);
       }
     }
 
@@ -367,19 +526,21 @@ export function startStrike(root) {
     bob += moved && playing ? dt * 11 : 0;
     camera.position.set(view.x, EYE + (moved ? Math.sin(bob) * 0.045 : 0), view.z);
     camera.rotation.set((you.alive ? pitch : 0) + recoil, view.human ? yaw : view.yaw + Math.PI, 0, 'YXZ');
-    camera.fov = scoped ? 25 : 75;
+    aim += ((aiming && you.reloading <= 0 ? 1 : 0) - aim) * Math.min(1, dt * 14);
+    camera.fov = scoped ? 25 : 75 - aim * 20;
     camera.updateProjectionMatrix();
 
     // Vapnet gungar, rekylerar och sänks vid omladdning
     for (const [id, model] of Object.entries(weapons)) model.visible = id === you.weapon;
     gun.visible = you.alive && !scoped;
     const down = you.reloading > 0 ? Math.sin(Math.PI * (1 - you.reloading / WEAPONS[you.weapon].reload)) : 0;
-    gun.position.set(0.22 + Math.cos(bob / 2) * (moved ? 0.012 : 0), -0.2 - down * 0.22 + Math.abs(Math.sin(bob / 2)) * (moved ? 0.018 : 0), -0.55 + kick * 0.07);
-    gun.rotation.set(kick * 0.09 - down * 0.7, 0.04, down * 0.5);
+    gun.position.set(0.22 * (1 - aim) + Math.cos(bob / 2) * (moved ? 0.012 : 0), -0.2 + aim * 0.08 - down * 0.22 + Math.abs(Math.sin(bob / 2)) * (moved ? 0.018 : 0), -0.55 + kick * 0.07);
+    gun.rotation.set(kick * 0.09 - down * 0.7, 0.04 * (1 - aim), down * 0.5);
     const muzzle = weapons[you.weapon].userData.muzzle;
     flash.visible = flashTime > 0;
     flash.position.z = muzzle - 0.06;
     flash.rotation.z = Math.random() * 3;
+    flash.scale.setScalar(0.7 + Math.random() * 0.6);
     flashLight.position.z = muzzle;
     flashLight.intensity = flashTime > 0 ? 6 : 0;
     if (you.reloading > 0 && !reloading) sound.reload();
@@ -430,6 +591,6 @@ export function startStrike(root) {
   }
 
   box.addEventListener('contextmenu', event => event.preventDefault());
-  showMenu('Anfall, plantera bomben och vinn rundorna.', 'Du och fyra botar mot fem botar. Välj svårighet:');
+  showScreen('main');
   requestAnimationFrame(frame);
 }

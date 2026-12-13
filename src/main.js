@@ -934,7 +934,8 @@ function wireAppEvents(layer) {
       'julios-settings',
       'julios-events',
       'julios-tasks',
-      'julios-images'
+      'julios-images',
+      'julios-strike'
     ].forEach(key => localStorage.removeItem(key));
 
     location.reload();
