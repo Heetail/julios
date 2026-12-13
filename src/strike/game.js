@@ -228,7 +228,42 @@ export function startStrike(root) {
       result: () => `<h2>${title}</h2><p>${text}</p>${wallet()}<button type="button" data-quit>Till startmenyn</button>`
     };
     menu.innerHTML = screens[name]();
+    if (name === 'play') {
+      menu.querySelectorAll('[data-level]').forEach(button => {
+        button.addEventListener('click', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          startMatch(button.dataset.level);
+        });
+      });
+    }
     menu.classList.remove('hidden');
+  }
+
+  function startMatch(level) {
+    const button = menu.querySelector(`[data-level="${level}"]`);
+    if (button) button.disabled = true;
+    try {
+      const nextMatch = createMatch(level);
+      createModels(nextMatch);
+      match = nextMatch;
+      round = 0;
+      kills = paid = 0;
+      keys.clear();
+      firing = aiming = scoped = false;
+      menu.classList.add('hidden');
+      hud.classList.remove('hidden');
+      box.focus();
+      lock();
+      console.info('JuliStrike: match startad på nivån', level);
+    } catch (error) {
+      console.error('JuliStrike kunde inte starta matchen:', error);
+      showScreen('play');
+      const message = document.createElement('p');
+      message.className = 'strike-error';
+      message.textContent = 'Kunde inte starta matchen: ' + (error?.message || 'okänt fel');
+      menu.append(message);
+    }
   }
 
   const card = s => `<div class="strike-item" style="--rarity:${RARITIES[s.rarity].color}">
@@ -428,30 +463,7 @@ export function startStrike(root) {
       hud.classList.add('hidden');
       return showScreen('main');
     }
-    if (data.level) {
-      // Starta matchen separat så ett fel inte lämnar knappen utan respons.
-      try {
-        const nextMatch = createMatch(data.level);
-        createModels(nextMatch);
-        match = nextMatch;
-        round = 0;
-        kills = paid = 0;
-        keys.clear();
-        firing = aiming = scoped = false;
-        menu.classList.add('hidden');
-        hud.classList.remove('hidden');
-        box.focus();
-        lock();
-      } catch (error) {
-        console.error('JuliStrike kunde inte starta matchen:', error);
-        showScreen('play');
-        const message = document.createElement('p');
-        message.className = 'strike-error';
-        message.textContent = 'Kunde inte starta matchen: ' + (error?.message || 'okänt fel');
-        menu.append(message);
-      }
-      return;
-    }
+    if (data.level) return;
     menu.classList.add('hidden');
     hud.classList.remove('hidden');
     box.focus();
