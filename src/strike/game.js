@@ -168,7 +168,7 @@ export function startStrike(root) {
   let flashTime = 0, bob = 0, stride = 0, kick = 0, health = 100, hurt = 0, beep = 0, reloading = false, planted = false, moved = false;
 
   let match = null, yaw = 0, pitch = 0, recoil = 0, round = 0, firing = false, scoped = false, locked = false, last = 0, shownBuy = '';
-  let online = null, remoteState = null, remoteModel = null, lastNetworkSend = 0, onlineStatus = 'Inte ansluten';
+  let online = null, remoteState = null, remoteModel = null, lastNetworkSend = 0, onlineStatus = 'Inte ansluten', pendingOnlineStart = false;
   const keys = new Set();
 
   const wallet = () => `<div class="strike-coins">🪙 ${inventory.coins} mynt</div>`;
@@ -352,18 +352,22 @@ export function startStrike(root) {
             const to = new THREE.Vector3((Number(shot.x) || 0) + Math.sin(Number(shot.yaw) || 0) * reach, 1.2, (Number(shot.z) || 0) + Math.cos(Number(shot.yaw) || 0) * reach);
             tracer(from, to);
           },
-          onStart: startOnlineMatch,
+          onStart: () => { if (online) startOnlineMatch(); else pendingOnlineStart = true; },
           onPresence: players => {
-            const others = players.filter(player => player.id !== online?.id);
-            if (!others.length) remoteState = null;
+            if (players.length < 2) remoteState = null;
             const list = menu.querySelector('#strike-online-players');
-            if (list) list.textContent = players.length + '/2 spelare anslutna' + (others[0]?.name ? ' · ' + others[0].name : '');
-            updateOnlineStatus(others.length ? 'Kompis ansluten! Ni kan starta.' : 'Rum öppet. Skicka koden till din kompis.');
+            if (list) list.textContent = players.length + '/2 spelare anslutna' + (players.length > 1 ? ' · ' + players.map(player => player.name).join(' + ') : '');
+            updateOnlineStatus(players.length > 1 ? 'Kompis ansluten! Ni kan starta.' : 'Rum öppet. Skicka koden till din kompis.');
           },
           onStatus: updateOnlineStatus
         });
-        showScreen('multiplayer');
-        updateOnlineStatus('Rum skapat. Skicka koden till din kompis.');
+        if (pendingOnlineStart) {
+          pendingOnlineStart = false;
+          startOnlineMatch();
+        } else {
+          showScreen('multiplayer');
+          updateOnlineStatus('Rum öppet. Skicka koden till din kompis.');
+        }
       } catch (error) {
         online = null;
         updateOnlineStatus(error?.message || 'Kunde inte ansluta. Försök igen.');
