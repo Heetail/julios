@@ -249,7 +249,7 @@ export function startStrike(root) {
     tab = next || tab;
     show(screens.mainMenu(tab, { inventory, settings, level, status }));
   };
-  const showLobby = () => show(screens.lobbyScreen({ isHost: lobby.isHost, code: lobby.code, players: lobby.players, me: lobby.me, level }));
+  const showLobby = () => show(screens.lobbyScreen({ isHost: lobby.isHost, code: lobby.code, players: lobby.players, me: lobby.me, level, format: lobby.format }));
   const showPause = () => show(screens.dialog('Meny', mode === 'solo' ? 'Matchen är pausad.' : 'Matchen fortsätter medan du är här.',
     '<button type="button" class="s-primary" data-resume>Fortsätt</button><button type="button" class="s-ghost" data-quit>Lämna matchen</button>'));
 
@@ -303,7 +303,7 @@ export function startStrike(root) {
   const cleanName = value => String(value || '').replace(/\s+/g, ' ').trim().slice(0, 12) || 'Vän';
 
   function sendLobby() {
-    lobby.players.filter(p => p.id !== 'host').forEach(p => link.send(p.id, { t: 'lobby', players: lobby.players, you: p.id, code: lobby.code }));
+    lobby.players.filter(p => p.id !== 'host').forEach(p => link.send(p.id, { t: 'lobby', players: lobby.players, you: p.id, code: lobby.code, format: lobby.format }));
     showLobby();
   }
 
@@ -341,7 +341,7 @@ export function startStrike(root) {
       },
       onError(message) { quit(message); }
     });
-    lobby = { isHost: true, code: link.code, me: 'host', players: [{ id: 'host', name: playerName(), team: 'attack' }] };
+    lobby = { isHost: true, code: link.code, me: 'host', format: '5v5', players: [{ id: 'host', name: playerName(), team: 'attack' }] };
     showLobby();
   }
 
@@ -355,7 +355,7 @@ export function startStrike(root) {
       onData(data) {
         if (data.t === 'busy') return quit('Matchen har redan startat.');
         if (data.t === 'lobby') {
-          lobby = { isHost: false, code: data.code, me: data.you, players: data.players };
+          lobby = { isHost: false, code: data.code, me: data.you, players: data.players, format: data.format || '5v5' };
           showLobby();
         }
         if (data.t === 'start') {
@@ -377,8 +377,9 @@ export function startStrike(root) {
   }
 
   function startOnline() {
-    const teams = lobby.players.map(p => p.team);
-    const oneVsOne = lobby.players.length === 2 && teams.includes('attack') && teams.includes('defend');
+    const teams = new Set(lobby.players.map(p => p.team));
+    const oneVsOne = lobby.format === '1v1';
+    if (oneVsOne && (lobby.players.length !== 2 || teams.size !== 2)) return showLobby();
     const match_ = createMatch(level, lobby.players.map(p => ({ team: p.team, name: p.name })), Math.random, oneVsOne ? 1 : 5);
     lobby.players.forEach((p, i) => { p.slot = match_.players[i]; });
     begin(match_, 'host', lobby.players[0].slot);
@@ -425,6 +426,10 @@ export function startStrike(root) {
 
     if (data.tab) { status = ''; return showMain(data.tab); }
     if (data.botlevel) { level = data.botlevel; return lobby ? showLobby() : showMain(); }
+    if (data.matchFormat && ['1v1', '5v5'].includes(data.matchFormat)) {
+      if (lobby?.isHost) { lobby.format = data.matchFormat; return sendLobby(); }
+      return;
+    }
     if (data.solo) {
       const match_ = createMatch(level, [{ team: data.solo, name: playerName() === 'Spelare' ? 'Du' : playerName() }], Math.random, data.format === '1v1' ? 1 : 5);
       begin(match_, 'solo', match_.players[0]);

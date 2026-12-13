@@ -55,15 +55,21 @@ export function mainMenu(tab, ui) {
     <section class="s-page"><div class="s-panel">${pages[tab]()}</div></section></div>`;
 }
 
-export function lobbyScreen({ isHost, code, players, me, level }) {
+export function lobbyScreen({ isHost, code, players, me, level, format = '5v5' }) {
+  const teams = new Set(players.map(p => p.team));
+  const readyForDuel = players.length === 2 && teams.size === 2;
   const side = team => players.filter(p => p.team === team)
-    .map(p => `<li>${escape(p.name)}${p.id === me ? ' <em>(du)</em>' : ''}</li>`).join('') + '<li class="bot">Botar fyller resten</li>';
+    .map(p => `<li>${escape(p.name)}${p.id === me ? ' <em>(du)</em>' : ''}</li>`).join('') + `<li class="bot">${format === '1v1' ? 'En spelare per lag' : 'Botar fyller laget'}</li>`;
   return `<div class="s-dialog wide"><h2>Rum</h2><div class="s-roomcode">${escape(code)}</div>
-    <p>Skicka koden till dina vänner. Välj samma lag för att spela tillsammans, eller olika lag för att mötas. Två spelare i olika lag kör 1v1.</p>
+    <p>Skicka koden till din vän. Välj olika lag för att mötas i 1v1, eller spela 5v5 med botar.</p>
     <div class="s-cards">
       <button type="button" class="s-card attack" data-team="attack"><b>Anfall</b><ul>${side('attack')}</ul></button>
       <button type="button" class="s-card defend" data-team="defend"><b>Försvar</b><ul>${side('defend')}</ul></button></div>
-    ${isHost ? `<label>Botarnas svårighet</label>${levels(level)}<button type="button" class="s-primary" data-start>Starta matchen</button>` : '<p class="s-status">Väntar på att värden startar…</p>'}
+    ${isHost ? `<label>Spelformat</label><div class="s-segment">
+      <button type="button" data-match-format="1v1" class="${format === '1v1' ? 'selected' : ''}">1v1 mot vän</button>
+      <button type="button" data-match-format="5v5" class="${format === '5v5' ? 'selected' : ''}">5v5 med botar</button></div>
+      <label>Botarnas svårighet</label>${levels(level)}<button type="button" class="s-primary" data-start ${format === '1v1' && !readyForDuel ? 'disabled' : ''}>Starta matchen</button>` : `<p class="s-status">${format === '1v1' ? readyForDuel ? 'Redo för 1v1 – värden startar matchen.' : '1v1 kräver exakt två spelare i olika lag.' : 'Väntar på att värden startar…'}</p>`}
+    ${isHost && format === '1v1' && !readyForDuel ? '<p class="s-status">1v1 kräver exakt två spelare i olika lag.</p>' : ''}
     <button type="button" class="s-ghost" data-quit>Lämna rummet</button></div>`;
 }
 
