@@ -140,6 +140,7 @@ export function update(match, dt, input = {}) {
   }
 
   for (const f of match.fighters) {
+    if (!f.human && input.simulateBots === false) continue;
     if (!f.alive) continue;
     f.cooldown -= dt;
     f.shot = Math.max(0, (f.shot || 0) - dt);
