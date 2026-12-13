@@ -126,6 +126,7 @@ export function startStrike(root) {
     if (!locked && match && match.phase !== 'over') {
       keys.clear();
       firing = false;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       showMenu('Paus', 'Klicka på Fortsätt för att spela vidare.');
     }
   };
@@ -280,6 +281,7 @@ export function startStrike(root) {
       }
       if (match.phase === 'over') {
         if (locked) document.exitPointerLock();
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         showMenu(match.winner === 'attack' ? 'Du vann matchen! 🏆' : 'Du förlorade matchen.', `${match.score.attack} – ${match.score.defend}`);
       }
     }
