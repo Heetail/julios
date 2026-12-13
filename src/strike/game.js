@@ -7,6 +7,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { applySkin, createDecorations, createFlash } from './art.js';
 import { block, createMaterials, createSoldier, createViewWeapon, sky } from './art.js';
 import { createSound } from './sound.js';
+import { connectRoom } from './multiplayer.js';
 
 const EYE = 1.7;
 
@@ -41,8 +42,12 @@ export function startStrike(root) {
     return;
   }
 
+  const highQuality = (navigator.hardwareConcurrency || 4) >= 8 && (navigator.deviceMemory || 4) >= 8;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, highQuality ? 2 : 1.35));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMappingExposure = 1.08;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
@@ -54,14 +59,15 @@ export function startStrike(root) {
   sun.position.set(W * CELL / 2 + 22, 45, H * CELL / 2 + 14);
   sun.target.position.set(W * CELL / 2, 0, H * CELL / 2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  const shadowResolution = highQuality ? 4096 : 2048;
+  sun.shadow.mapSize.set(shadowResolution, shadowResolution);
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, far: 120 });
   sun.shadow.bias = -0.0005;
   scene.add(sun, sun.target);
   // Reflektioner i metall
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.35;
+  scene.environmentIntensity = 0.55;
 
   // Kartan
   const materials = createMaterials(W * CELL, H * CELL);
@@ -162,6 +168,7 @@ export function startStrike(root) {
   let flashTime = 0, bob = 0, stride = 0, kick = 0, health = 100, hurt = 0, beep = 0, reloading = false, planted = false, moved = false;
 
   let match = null, yaw = 0, pitch = 0, recoil = 0, round = 0, firing = false, scoped = false, locked = false, last = 0, shownBuy = '';
+  let online = null, remoteState = null, remoteModel = null, lastNetworkSend = 0, onlineStatus = 'Inte ansluten';
   const keys = new Set();
 
   const wallet = () => `<div class="strike-coins">🪙 ${inventory.coins} mynt</div>`;
@@ -172,12 +179,13 @@ export function startStrike(root) {
       main: () => `<div class="strike-main">
         <header class="strike-header">
           <div class="strike-brand"><span class="strike-brand-mark">J</span><span>JULI<span>STRIKE</span></span></div>
-          <div class="strike-header-right"><span class="strike-online"><i></i> OFFLINE MATCH</span>${wallet()}</div>
+          <div class="strike-header-right"><span class="strike-online"><i></i> ONLINE READY</span>${wallet()}</div>
         </header>
         <aside class="strike-nav">
           <div class="strike-nav-label">MENY</div>
           <button type="button" class="active" data-screen="play"><b>01</b> SPELA</button>
-          <button type="button" data-screen="skins"><b>02</b> INVENTARIE</button>
+          <button type="button" data-screen="multiplayer"><b>02</b> SPELA ONLINE</button>
+          <button type="button" data-screen="skins"><b>03</b> INVENTARIE</button>
           <button type="button" data-screen="cases"><b>03</b> CASES</button>
           <button type="button" data-screen="help"><b>04</b> TRÄNING</button>
           <div class="strike-nav-bottom"><span>JULIOS / FPS</span><small>VERSION 1.0</small></div>
@@ -194,6 +202,9 @@ export function startStrike(root) {
         </section>
         <footer class="strike-footer"><span>JULISTRike <b>TACTICAL DIVISION</b></span><span>© JULIOS STUDIOS</span><span>USE HEADPHONES FOR BEST EXPERIENCE</span></footer>
       </div>`,
+      multiplayer: () => `<h2>JuliStrike Online</h2><p>Spela tillsammans i samma match. Skapa ett rum och skicka rumskoden till din kompis.</p>
+        ${online ? `<div class="strike-online-room"><span>RUMSKOD</span><strong>${online.code}</strong><small id="strike-online-status">${onlineStatus}</small><div id="strike-online-players">Väntar på spelare…</div><button type="button" data-copy-room>Kopiera rumskod</button><button type="button" data-start-online>STARTA ONLINEMATCH</button><button type="button" class="secondary" data-leave-room>Lämna rummet</button></div>` : `<div class="strike-online-form"><label>Ditt spelarnamn</label><input data-player-name maxlength="18" placeholder="Spelarnamn" value="JuliOS Player"><button type="button" data-create-room>SKAPA PRIVAT RUM</button><div class="strike-online-separator">ELLER GÅ MED I ETT RUM</div><input data-room-code maxlength="8" placeholder="Skriv kompisens rumskod"><button type="button" data-join-room>GÅ MED</button><small id="strike-online-status">${onlineStatus}</small></div>`}
+        ${back}`,
       play: () => `<h2>Välj svårighet</h2><p>Du och fyra botar mot fem botar. Först till ${WIN_SCORE} rundor.</p>
         <div class="strike-list">
           <button type="button" data-level="easy">Lätt</button>
@@ -286,12 +297,98 @@ export function startStrike(root) {
     canvas.requestPointerLock?.()?.catch?.(() => {});
   }
 
-  menu.addEventListener('click', event => {
+  function startOnlineMatch() {
+    if (!online || match) return;
+    match = createMatch('medium');
+    createModels(match);
+    remoteModel = createSoldier('attack');
+    remoteModel.visible = false;
+    scene.add(remoteModel);
+    round = 0;
+    kills = paid = 0;
+    menu.classList.add('hidden');
+    hud.classList.remove('hidden');
+    box.focus();
+    lock();
+  }
+
+  function updateOnlineStatus(message) {
+    onlineStatus = message;
+    const status = menu.querySelector('#strike-online-status');
+    if (status) status.textContent = message;
+  }
+
+  menu.addEventListener('click', async event => {
     const button = event.target.closest('button');
     if (!button || button.disabled) return;
     const data = button.dataset;
     sound.resume();
 
+    if (data.createRoom || data.joinRoom) {
+      const playerName = menu.querySelector('[data-player-name]')?.value?.trim() || 'Spelare';
+      const roomCode = data.joinRoom ? menu.querySelector('[data-room-code]')?.value?.trim() : undefined;
+      if (data.joinRoom && !roomCode) return updateOnlineStatus('Skriv en rumskod först.');
+      updateOnlineStatus('Ansluter till Supabase Realtime…');
+      button.disabled = true;
+      try {
+        online = await connectRoom({
+          code: roomCode,
+          name: playerName,
+          onState: state => { remoteState = state; },
+          onHit: hit => {
+            if (!match || !hit || hit.attackerId === online?.id) return;
+            const target = match.fighters.find(f => f.id === Number(hit.targetId) && !f.human);
+            if (!target?.alive) return;
+            target.health = Math.max(0, target.health - Math.max(1, Number(hit.damage) || 0));
+            if (target.health <= 0) {
+              target.alive = false;
+              match.events.push('Kompis ⌖ Fiende ' + (target.id % 5 + 1));
+            }
+          },
+          onShot: shot => {
+            if (!match || !shot) return;
+            const reach = wallDistance(Number(shot.x) || 0, Number(shot.z) || 0, Math.sin(Number(shot.yaw) || 0), Math.cos(Number(shot.yaw) || 0), 30);
+            const from = new THREE.Vector3((Number(shot.x) || 0) + Math.sin(Number(shot.yaw) || 0) * 1.1, 1.25, (Number(shot.z) || 0) + Math.cos(Number(shot.yaw) || 0) * 1.1);
+            const to = new THREE.Vector3((Number(shot.x) || 0) + Math.sin(Number(shot.yaw) || 0) * reach, 1.2, (Number(shot.z) || 0) + Math.cos(Number(shot.yaw) || 0) * reach);
+            tracer(from, to);
+          },
+          onStart: startOnlineMatch,
+          onPresence: players => {
+            const others = players.filter(player => player.id !== online?.id);
+            if (!others.length) remoteState = null;
+            const list = menu.querySelector('#strike-online-players');
+            if (list) list.textContent = players.length + '/2 spelare anslutna' + (others[0]?.name ? ' · ' + others[0].name : '');
+            updateOnlineStatus(others.length ? 'Kompis ansluten! Ni kan starta.' : 'Rum öppet. Skicka koden till din kompis.');
+          },
+          onStatus: updateOnlineStatus
+        });
+        showScreen('multiplayer');
+        updateOnlineStatus('Rum skapat. Skicka koden till din kompis.');
+      } catch (error) {
+        online = null;
+        updateOnlineStatus(error?.message || 'Kunde inte ansluta. Försök igen.');
+        button.disabled = false;
+      }
+      return;
+    }
+    if (data.startOnline && online) {
+      online.start();
+      startOnlineMatch();
+      return;
+    }
+    if (data.copyRoom && online) {
+      try { await navigator.clipboard.writeText(online.code); updateOnlineStatus('Rumskoden kopierades!'); }
+      catch { updateOnlineStatus('Rumskod: ' + online.code); }
+      return;
+    }
+    if (data.leaveRoom) {
+      if (online) await online.leave();
+      online = null; remoteState = null;
+      if (remoteModel) scene.remove(remoteModel);
+      remoteModel = null;
+      updateOnlineStatus('Du har lämnat rummet.');
+      return showScreen('multiplayer');
+    }
     if (data.screen) return showScreen(data.screen);
     if ('openCase' in data) return spinCase();
     if (data.equip) {
@@ -304,6 +401,9 @@ export function startStrike(root) {
     }
     if ('quit' in data) {
       match = null;
+      if (online) { online.leave(); online = null; remoteState = null; }
+      if (remoteModel) scene.remove(remoteModel);
+      remoteModel = null;
       hud.classList.add('hidden');
       return showScreen('main');
     }
@@ -414,10 +514,13 @@ export function startStrike(root) {
     if (!victim && end.y < 4 && best < 80) impact(end.addScaledVector(dir, -0.04));
     if (victim) {
       sound.hit(head);
-      damage(match, you, victim, weapon.damage * (head ? 4 : 1));
+      const hitDamage = weapon.damage * (head ? 4 : 1);
+      damage(match, you, victim, hitDamage);
+      if (online && !victim.human) online.sendHit({ targetId: victim.id, damage: hitDamage });
       $('cross').classList.add('hit');
       setTimeout(() => $('cross').classList.remove('hit'), 90);
     }
+    if (online) online.sendShot({ x: you.x, z: you.z, yaw, weapon: you.weapon });
     recoil = Math.min(0.12, recoil + (you.weapon === 'sniper' ? 0.08 : 0.012));
     if (you.weapon === 'sniper') scoped = false;
   }
@@ -452,6 +555,12 @@ export function startStrike(root) {
       c.fillStyle = f.human ? '#fff' : f.team === you.team ? '#ffb03a' : '#4c8dff';
       c.beginPath();
       c.arc(f.x * s, f.z * s, f.human ? 3.5 : 2.5, 0, Math.PI * 2);
+      c.fill();
+    }
+    if (remoteState && remoteState.alive !== false) {
+      c.fillStyle = '#54e6d2';
+      c.beginPath();
+      c.arc(remoteState.x * s, remoteState.z * s, 3.5, 0, Math.PI * 2);
       c.fill();
     }
   }
@@ -536,6 +645,19 @@ export function startStrike(root) {
 
     const playing = menu.classList.contains('hidden');
     const step = playing ? dt : 0;
+    if (online && match && playing && time - lastNetworkSend > 75) {
+      const local = match.fighters[0];
+      online.sendState({ x: local.x, z: local.z, yaw, weapon: local.weapon, health: local.health, alive: local.alive });
+      lastNetworkSend = time;
+    }
+    if (remoteModel && remoteState && playing) {
+      const blend = Math.min(1, dt * 13);
+      remoteModel.position.x += (remoteState.x - remoteModel.position.x) * blend;
+      remoteModel.position.z += (remoteState.z - remoteModel.position.z) * blend;
+      remoteModel.rotation.y = Number(remoteState.yaw) || 0;
+      remoteModel.visible = remoteState.alive !== false;
+      remoteModel.userData.legs?.forEach((leg, index) => { leg.rotation.x = Math.sin(time * 0.009 + index * Math.PI) * 0.16; });
+    } else if (remoteModel && !remoteState) remoteModel.visible = false;
     const you = match.fighters[0];
     const view = you.alive ? you : match.fighters.find(f => f.alive && f.team === 'attack') || you;
     recoil = Math.max(0, recoil - step * 0.25);
