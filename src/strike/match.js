@@ -11,10 +11,11 @@ const pick = (list, random) => list[Math.floor(random() * list.length)];
 const pay = (f, amount) => { f.money = Math.min(MONEY.max, f.money + amount); };
 
 // players: [{ team, name }] för riktiga spelare. Resten av platserna blir botar.
-export function createMatch(level = 'medium', players = [{ team: 'attack', name: 'Du' }], random = Math.random) {
+export function createMatch(level = 'medium', players = [{ team: 'attack', name: 'Du' }], random = Math.random, teamSize = 5) {
+  teamSize = Math.max(1, Math.min(5, Math.floor(teamSize)));
   const match = { level: LEVELS[level], random, score: { attack: 0, defend: 0 }, round: 0, fighters: [], events: [], booms: [], boomId: 0 };
-  for (let i = 0; i < 10; i++) {
-    const team = i < 5 ? 'attack' : 'defend';
+  for (let i = 0; i < teamSize * 2; i++) {
+    const team = i < teamSize ? 'attack' : 'defend';
     match.fighters.push({ id: i, team, human: false, name: `Bot ${i + 1}`, money: MONEY.start, kills: 0, deaths: 0, weapon: 'pistol', primary: null, secondary: 'pistol', armor: 0 });
   }
   const ids = players.map(player => {

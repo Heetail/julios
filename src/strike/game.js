@@ -310,7 +310,11 @@ export function startStrike(root) {
   function hostRoom() {
     status = 'Skapar rum…';
     showMain();
-    const fewest = () => (lobby.players.filter(p => p.team === 'attack').length <= 5 ? 'attack' : 'defend');
+    const fewest = () => {
+      const attack = lobby.players.filter(p => p.team === 'attack').length;
+      const defend = lobby.players.filter(p => p.team === 'defend').length;
+      return attack <= defend ? 'attack' : 'defend';
+    };
     link = net.host({
       onJoin(id) {
         if (match) return link.send(id, { t: 'busy' });
@@ -373,7 +377,9 @@ export function startStrike(root) {
   }
 
   function startOnline() {
-    const match_ = createMatch(level, lobby.players.map(p => ({ team: p.team, name: p.name })));
+    const teams = lobby.players.map(p => p.team);
+    const oneVsOne = lobby.players.length === 2 && teams.includes('attack') && teams.includes('defend');
+    const match_ = createMatch(level, lobby.players.map(p => ({ team: p.team, name: p.name })), Math.random, oneVsOne ? 1 : 5);
     lobby.players.forEach((p, i) => { p.slot = match_.players[i]; });
     begin(match_, 'host', lobby.players[0].slot);
     lobby.players.slice(1).forEach(p => link.send(p.id, { t: 'start', you: p.slot, state: snapshot(match) }));
@@ -420,7 +426,8 @@ export function startStrike(root) {
     if (data.tab) { status = ''; return showMain(data.tab); }
     if (data.botlevel) { level = data.botlevel; return lobby ? showLobby() : showMain(); }
     if (data.solo) {
-      begin(createMatch(level, [{ team: data.solo, name: playerName() === 'Spelare' ? 'Du' : playerName() }]), 'solo', data.solo === 'attack' ? 0 : 5);
+      const match_ = createMatch(level, [{ team: data.solo, name: playerName() === 'Spelare' ? 'Du' : playerName() }], Math.random, data.format === '1v1' ? 1 : 5);
+      begin(match_, 'solo', match_.players[0]);
       return lock();
     }
     if ('host' in data) return hostRoom();
@@ -814,7 +821,7 @@ export function startStrike(root) {
     $('message').textContent = message;
     $('hint').textContent = you.alive && you.ammo <= 0 && you.reloading <= 0 && you.reloads <= 0 ? 'SLUT PÅ AMMUNITION' : '';
     const cross = el('.strike-cross');
-    cross.style.visibility = aiming || scoped || !you.alive ? 'hidden' : 'visible';
+    cross.style.visibility = you.alive ? 'visible' : 'hidden';
     cross.style.setProperty('--gap', `${4 + (weapon.spread + spin) * 300 + (moved ? 5 : 0)}px`);
     $('scope').classList.toggle('hidden', !scoped);
     const board = $('board');
@@ -874,7 +881,7 @@ export function startStrike(root) {
     }
     if (match.round !== round) { // ny runda
       round = match.round;
-      yaw = me().team === 'attack' ? 0 : Math.PI;
+      yaw = me().team === 'attack' ? Math.PI : 0;
       pitch = 0;
       scoped = false;
       health = 100;

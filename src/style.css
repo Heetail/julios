@@ -561,7 +561,7 @@ body[data-theme="light"] .editor-text{background:#fff;color:#211b34}
 .t-attack{border-bottom:3px solid #ffa126;border-radius:8px 0 0 8px}.t-defend{border-bottom:3px solid #4a93ff;border-radius:0 8px 8px 0}
 .strike-radar{left:12px;top:12px;width:170px;border-radius:10px;border:2px solid #ffffff30;background:#0006}
 .strike-feed{right:12px;top:12px;text-align:right;line-height:1.8;font-weight:700}
-.strike-cross{left:50%;top:50%;--gap:6px;color:#6dff9e}
+.strike-cross{left:50%;top:50%;--gap:6px;color:#6dff9e;z-index:2}
 .strike-cross i{position:absolute;background:currentColor;box-shadow:0 0 2px #000}
 .strike-cross i:nth-child(-n+2){width:2px;height:8px;left:-1px}.strike-cross i:nth-child(n+3){width:8px;height:2px;top:-1px}
 .strike-cross i:nth-child(1){bottom:var(--gap)}.strike-cross i:nth-child(2){top:var(--gap)}.strike-cross i:nth-child(3){right:var(--gap)}.strike-cross i:nth-child(4){left:var(--gap)}

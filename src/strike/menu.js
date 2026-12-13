@@ -19,9 +19,12 @@ const NAV = [['play', '▶', 'Spela'], ['friends', '👥', 'Med vänner'], ['cas
 export function mainMenu(tab, ui) {
   const { inventory, settings, level, status } = ui;
   const pages = {
-    play: () => `<h2>Mot botar</h2><p>Du och fyra botar mot fem botar. Först till ${WIN_SCORE} rundor.</p>
+    play: () => `<h2>Mot botar</h2><p>Välj 1v1 eller klassisk 5v5. Först till ${WIN_SCORE} rundor.</p>
       <label>Svårighet</label>${levels(level)}
-      <label>Din sida</label><div class="s-cards">
+      <label>1v1 mot bot</label><div class="s-cards">
+        <button type="button" class="s-card attack" data-solo="attack" data-format="1v1"><b>Anfall</b><span>Du mot en bot</span></button>
+        <button type="button" class="s-card defend" data-solo="defend" data-format="1v1"><b>Försvar</b><span>Du mot en bot</span></button></div>
+      <label>Klassisk 5v5</label><div class="s-cards">
         <button type="button" class="s-card attack" data-solo="attack"><b>Anfall</b><span>Plantera bomben</span></button>
         <button type="button" class="s-card defend" data-solo="defend"><b>Försvar</b><span>Stoppa och desarmera</span></button></div>`,
     friends: () => `<h2>Spela med vänner</h2><p>En skapar ett rum och skickar koden. Upp till tio spelare, botar fyller resten.<br>Dela koden bara med folk du känner.</p>
@@ -56,7 +59,7 @@ export function lobbyScreen({ isHost, code, players, me, level }) {
   const side = team => players.filter(p => p.team === team)
     .map(p => `<li>${escape(p.name)}${p.id === me ? ' <em>(du)</em>' : ''}</li>`).join('') + '<li class="bot">Botar fyller resten</li>';
   return `<div class="s-dialog wide"><h2>Rum</h2><div class="s-roomcode">${escape(code)}</div>
-    <p>Skicka koden till dina vänner. Välj samma lag för att spela tillsammans, eller olika lag för att mötas.</p>
+    <p>Skicka koden till dina vänner. Välj samma lag för att spela tillsammans, eller olika lag för att mötas. Två spelare i olika lag kör 1v1.</p>
     <div class="s-cards">
       <button type="button" class="s-card attack" data-team="attack"><b>Anfall</b><ul>${side('attack')}</ul></button>
       <button type="button" class="s-card defend" data-team="defend"><b>Försvar</b><ul>${side('defend')}</ul></button></div>
