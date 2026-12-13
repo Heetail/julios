@@ -429,10 +429,28 @@ export function startStrike(root) {
       return showScreen('main');
     }
     if (data.level) {
-      match = createMatch(data.level);
-      createModels(match);
-      round = 0;
-      kills = paid = 0;
+      // Starta matchen separat så ett fel inte lämnar knappen utan respons.
+      try {
+        const nextMatch = createMatch(data.level);
+        createModels(nextMatch);
+        match = nextMatch;
+        round = 0;
+        kills = paid = 0;
+        keys.clear();
+        firing = aiming = scoped = false;
+        menu.classList.add('hidden');
+        hud.classList.remove('hidden');
+        box.focus();
+        lock();
+      } catch (error) {
+        console.error('JuliStrike kunde inte starta matchen:', error);
+        showScreen('play');
+        const message = document.createElement('p');
+        message.className = 'strike-error';
+        message.textContent = 'Kunde inte starta matchen: ' + (error?.message || 'okänt fel');
+        menu.append(message);
+      }
+      return;
     }
     menu.classList.add('hidden');
     hud.classList.remove('hidden');
