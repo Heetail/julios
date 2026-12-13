@@ -730,7 +730,18 @@ function normalizeUrl(value) {
 
 function wireAppEvents(layer) {
   const strike = layer.querySelector('.strike-root');
-  if (strike) import('./strike/game.js').then(game => game.startStrike(strike));
+  if (strike) {
+    import('./strike/game.js')
+      .then(game => game.startStrike(strike))
+      .catch(error => {
+        console.error('JuliStrike kunde inte laddas:', error);
+        strike.innerHTML = `<div class="strike-error-panel">
+          <h2>JuliStrike kunde inte starta</h2>
+          <p>${String(error?.message || error)}</p>
+          <p>Stäng spelet och öppna det igen. Om felet fortsätter behöver vi feltexten ovan.</p>
+        </div>`;
+      });
+  }
 
   if (layer.querySelector('.editor')) wireEditor(layer);
 
