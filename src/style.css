@@ -700,3 +700,13 @@ body[data-theme="light"] .editor-text{background:#fff;color:#211b34}
 .s-shop{gap:8px}.s-shop h2{font-size:18px}
 .strike .s-item{padding:3px 8px}.s-item .s-art svg{height:19px}.s-vest{font-size:17px;line-height:19px}
 .s-column{gap:5px}.s-item b{font-size:11px}.s-item em{font-size:12px}
+
+/* Räknare för hur många man slagit ut */
+.strike-kills{position:absolute;top:14px;right:14px;min-width:96px;display:flex;flex-direction:column;align-items:center;padding:6px 14px;background:#0b0d12b3;border-radius:4px;border-bottom:3px solid #ffa126;pointer-events:none}
+.strike-kills span{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:#c9cede}
+.strike-kills b{font-size:32px;line-height:1.1}
+.strike-kills small{font-size:14px;letter-spacing:2px;color:#ffa126;min-height:18px}
+.strike-killpop{position:absolute;left:0;right:0;top:64%;text-align:center;font-size:24px;font-weight:900;letter-spacing:2px;color:#fff;text-shadow:0 2px 8px #000;opacity:0;pointer-events:none}
+.strike-killpop.show{animation:strike-pop 1.6s ease-out}
+@keyframes strike-pop{0%{opacity:0;transform:scale(1.8)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+.strike-feed{top:104px}

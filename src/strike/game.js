@@ -34,6 +34,8 @@ export function startStrike(root) {
         <div class="strike-blind"></div>
         <div class="strike-vitals"><div>✚ <b class="v-health"></b><u><s class="v-health-bar"></s></u></div><div>⛨ <b class="v-armor"></b><u><s class="v-armor-bar"></s></u></div></div>
         <div class="strike-money"></div>
+        <div class="strike-kills"><span>Utslagna</span><b class="k-total">0</b><small class="k-round"></small></div>
+        <div class="strike-killpop"></div>
         <div class="strike-ammo"><span class="a-art"></span><b class="a-count"></b><span class="a-name"></span><small class="a-reloads"></small></div>
         <div class="strike-slots"></div>
         <div class="strike-message"></div>
@@ -228,7 +230,7 @@ export function startStrike(root) {
   let yaw = 0, pitch = 0, round = 0, firing = false, scoped = false, aiming = false, locked = false, shopOpen = false;
   let cooldown = 0, recoil = 0, kick = 0, spin = 0, aim = 0, bob = 0, stride = 0, moved = false, flashTime = 0;
   let health = 100, hurt = 0, beep = 0, reloading = false, planted = false, sendTimer = 0, snapTimer = 0;
-  let paidKills = 0, paidRound = 0, resultShown = false, models = [], shopKey = '', seenBoom = 0, previous = null, held = '', stab = false, velX = 0, velZ = 0, burst = 0, lastShot = 0, jumpPending = false;
+  let paidKills = 0, paidRound = 0, resultShown = false, models = [], shopKey = '', seenBoom = 0, previous = null, held = '', stab = false, roundStart = 0, shownKills = 0, velX = 0, velZ = 0, burst = 0, lastShot = 0, jumpPending = false;
   const keys = new Set();
   const me = () => match?.fighters[myId];
   const perform = action => {
@@ -287,7 +289,7 @@ export function startStrike(root) {
       scene.add(model);
       return model;
     });
-    round = paidKills = paidRound = seenBoom = 0;
+    round = paidKills = paidRound = seenBoom = roundStart = shownKills = 0;
     previous = null;
     clearNades();
     resultShown = false;
@@ -777,6 +779,17 @@ export function startStrike(root) {
     el('.v-health').textContent = Math.ceil(you.health);
     el('.v-armor').textContent = Math.ceil(you.armor);
     $('money').textContent = `$${you.money}`;
+    el('.k-total').textContent = you.kills;
+    el('.k-round').textContent = '☠'.repeat(Math.max(0, you.kills - roundStart));
+    if (you.kills > shownKills) { // stor ruta mitt på skärmen när man slår ut någon
+      shownKills = you.kills;
+      const pop = $('killpop');
+      const count = you.kills - roundStart;
+      pop.textContent = `☠ ${['UTSLAGEN', 'DUBBEL', 'TRIPPEL', 'FYRA I RAD', 'HELA LAGET!'][Math.max(0, Math.min(4, count - 1))]}`;
+      pop.classList.remove('show');
+      void pop.offsetWidth; // startar om animationen
+      pop.classList.add('show');
+    }
     el('.a-count').textContent = you.weapon === 'knife' || weapon.nade ? '' : you.reloading > 0 ? '…' : `${you.ammo} / ${weapon.mag}`;
     const slots = `${carried(you).join()}|${you.weapon}|${you.alive}`;
     if ($('slots').dataset.key !== slots) {
@@ -865,6 +878,7 @@ export function startStrike(root) {
       pitch = 0;
       scoped = false;
       health = 100;
+      roundStart = shownKills = me().kills;
       holes.splice(0).forEach(hole => scene.remove(hole));
     }
     rewards();
