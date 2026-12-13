@@ -168,7 +168,7 @@ export function startStrike(root) {
   let flashTime = 0, bob = 0, stride = 0, kick = 0, health = 100, hurt = 0, beep = 0, reloading = false, planted = false, moved = false;
 
   let match = null, yaw = 0, pitch = 0, recoil = 0, round = 0, firing = false, scoped = false, locked = false, last = 0, shownBuy = '';
-  let online = null, remoteState = null, remoteModel = null, lastNetworkSend = 0, onlineStatus = 'Inte ansluten', pendingOnlineStart = false;
+  let online = null, remoteState = null, remoteModel = null, lastNetworkSend = 0, lastWorldSend = 0, onlineStatus = 'Inte ansluten', pendingOnlineStart = false;
   const keys = new Set();
 
   const wallet = () => `<div class="strike-coins">🪙 ${inventory.coins} mynt</div>`;
@@ -334,6 +334,7 @@ export function startStrike(root) {
         online = await connectRoom({
           code: roomCode,
           name: playerName,
+          isHost: !data.joinRoom,
           onState: state => { remoteState = state; },
           onHit: hit => {
             if (!match || !hit || hit.attackerId === online?.id) return;
@@ -351,6 +352,22 @@ export function startStrike(root) {
             const from = new THREE.Vector3((Number(shot.x) || 0) + Math.sin(Number(shot.yaw) || 0) * 1.1, 1.25, (Number(shot.z) || 0) + Math.cos(Number(shot.yaw) || 0) * 1.1);
             const to = new THREE.Vector3((Number(shot.x) || 0) + Math.sin(Number(shot.yaw) || 0) * reach, 1.2, (Number(shot.z) || 0) + Math.cos(Number(shot.yaw) || 0) * reach);
             tracer(from, to);
+          },
+          onWorld: world => {
+            if (!match || online?.isHost || !world) return;
+            for (const state of world.fighters || []) {
+              const fighter = match.fighters.find(item => item.id === state.id);
+              if (fighter) Object.assign(fighter, state);
+            }
+            if (world.score) match.score = world.score;
+            if (world.phase) match.phase = world.phase;
+            if (Number.isFinite(world.timer)) match.timer = world.timer;
+            if (world.bomb) match.bomb = world.bomb;
+            if (Number.isFinite(world.money)) match.money = world.money;
+            if (Number.isFinite(world.round)) match.round = world.round;
+            if (Array.isArray(world.events)) match.events = world.events;
+            if (world.winner) match.winner = world.winner;
+            if (world.reason) match.reason = world.reason;
           },
           onStart: () => { if (online) startOnlineMatch(); else pendingOnlineStart = true; },
           onPresence: players => {
@@ -625,7 +642,20 @@ export function startStrike(root) {
       walk(dt);
       spin = Math.max(0, spin - dt * 0.09);
       if (firing && WEAPONS[you.weapon].auto) shoot();
-      update(match, dt, { use: keys.has('KeyE') });
+      update(match, dt, { use: keys.has('KeyE'), simulateBots: !online || online.isHost });
+      if (online?.isHost && time - lastWorldSend > 100) {
+        online.sendWorld({
+          fighters: match.fighters.filter(f => !f.human).map(f => ({
+            id: f.id, x: f.x, z: f.z, yaw: f.yaw, health: f.health, alive: f.alive,
+            weapon: f.weapon, ammo: f.ammo, cooldown: f.cooldown, reloading: f.reloading,
+            shot: f.shot, reloads: f.reloads
+          })),
+          score: match.score, phase: match.phase, timer: match.timer, bomb: match.bomb,
+          money: match.money, round: match.round, events: match.events.slice(-8),
+          winner: match.winner, reason: match.reason
+        });
+        lastWorldSend = time;
+      }
       if (match.round !== round) { // ny runda
         round = match.round;
         yaw = 0; pitch = 0; scoped = false; health = 100;
