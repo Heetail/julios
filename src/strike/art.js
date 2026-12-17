@@ -238,6 +238,36 @@ export function createSoldier(team) {
   shape(box(0.24, 0.065, 0.04), dark, group, 0, 1.7, 0.15);
   if (team === 'attack') shape(new THREE.SphereGeometry(0.153, 20, 12, 0, Math.PI * 2, Math.PI * 0.56, Math.PI * 0.44), gear, group, 0, 1.68, 0.012);
 
+  // Utrustning: knä- och axelskydd, kroppsskydd med fickor, ryggsäck, handskar, skyddsglasögon och hjälmdetaljer
+  const plate = material(team === 'attack' ? '#4a3a24' : '#232f42', { roughness: 0.6, metalness: 0.25 });
+  const strap = material('#101112', { roughness: 0.9 });
+  const lens = material('#0c1c26', { metalness: 0.9, roughness: 0.08, emissive: team === 'attack' ? '#3a2200' : '#00203a', emissiveIntensity: 0.8 });
+  legs.forEach(({ knee }) => {
+    shape(box(0.17, 0.15, 0.1), plate, knee, 0, 0.02, 0.1);
+    shape(box(0.15, 0.2, 0.08), plate, knee, 0, -0.2, 0.09);
+  });
+  [-0.29, 0.29].forEach(x => {
+    shape(new THREE.SphereGeometry(0.11, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), plate, group, x, 1.44, 0).rotation.z = x < 0 ? 0.5 : -0.5;
+    shape(box(0.1, 0.1, 0.11), strap, group, x, 1.12, x < 0 ? 0.14 : 0.05); // handskar
+  });
+  shape(box(0.38, 0.4, 0.07), plate, group, 0, 1.26, 0.2); // bröstplatta
+  shape(box(0.38, 0.05, 0.075), band, group, 0, 1.4, 0.2);
+  [-0.12, 0.12].forEach(x => {
+    shape(box(0.12, 0.14, 0.07), strap, group, x, 1.12, 0.24);
+    shape(box(0.12, 0.03, 0.075), cloth, group, x, 1.19, 0.24);
+  });
+  shape(box(0.2, 0.1, 0.07), strap, group, 0, 1.3, 0.25);
+  shape(box(0.46, 0.06, 0.3), strap, group, 0, 1.0, 0.01); // bälte
+  [-0.2, 0.2].forEach(x => shape(box(0.09, 0.15, 0.09), strap, group, x, 0.95, 0.16));
+  shape(box(0.3, 0.38, 0.14), gear, group, 0, 1.22, -0.34); // ryggsäck
+  shape(new THREE.CylinderGeometry(0.07, 0.07, 0.32, 14), cloth, group, 0, 1.0, -0.38).rotation.z = Math.PI / 2;
+  shape(box(0.29, 0.14, 0.05), strap, group, 0, 1.28, 0.2 + 0.08);
+  shape(box(0.26, 0.07, 0.06), lens, group, 0, 1.7, 0.16); // glasögon
+  shape(new THREE.TorusGeometry(0.17, 0.012, 6, 24), strap, group, 0, 1.69, 0).rotation.x = Math.PI / 2;
+  shape(box(0.1, 0.07, 0.1), dark, group, 0, 1.83, 0.1); // hjälmfäste
+  shape(box(0.3, 0.025, 0.1), gear, group, 0, 1.73, 0.17); // skärm
+  shape(box(0.1, 0.07, 0.01), band, group, 0.15, 1.76, 0.12); // lagets märke
+
   group.userData.hold = type => { // byter vapnet soldaten håller i
     const old = group.userData.weapon;
     if (old) {
@@ -379,6 +409,41 @@ export function createWorld(scene, map, cell, materials) {
   const pot = new THREE.LatheGeometry([[0, 0], [0.18, 0.02], [0.3, 0.25], [0.26, 0.5], [0.13, 0.62], [0.17, 0.7]].map(p => new THREE.Vector2(...p)), 24);
   const crateShape = new RoundedBoxGeometry(cell, 2.5, cell, 3, 0.06);
 
+  // Smuts längs väggfoten och mörkare golv invid väggen (ger känslan av ljus som inte når in i hörnen)
+  const grimeMap = (() => {
+    const canvas = canvasOf(256), c = canvas.getContext('2d');
+    const fade = c.createLinearGradient(0, 256, 0, 0);
+    fade.addColorStop(0, '#0e0904f0');
+    fade.addColorStop(0.35, '#2a1c0e88');
+    fade.addColorStop(1, '#2a1c0e00');
+    c.fillStyle = fade;
+    c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 26; i++) { // rinnande fläckar
+      const x = random() * 256, length = 40 + random() * 150;
+      const streak = c.createLinearGradient(0, 256 - length, 0, 256);
+      streak.addColorStop(0, '#20140a00');
+      streak.addColorStop(1, '#20140a' + (28 + Math.floor(random() * 40)).toString(16));
+      c.fillStyle = streak;
+      c.fillRect(x, 256 - length, 3 + random() * 9, length);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  })();
+  const shadowMap = (() => {
+    const canvas = canvasOf(128), c = canvas.getContext('2d');
+    const fade = c.createLinearGradient(0, 0, 0, 128);
+    fade.addColorStop(0, '#000000a6');
+    fade.addColorStop(0.5, '#00000040');
+    fade.addColorStop(1, '#00000000');
+    c.fillStyle = fade;
+    c.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(canvas);
+  })();
+  const overlay = map_ => new THREE.MeshBasicMaterial({ map: map_, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const grime = overlay(grimeMap), floorShade = overlay(shadowMap);
+  const grimePlane = new THREE.PlaneGeometry(cell, 2.4), floorPlane = new THREE.PlaneGeometry(cell, 1.3);
+
   // Väggarna ritas i klump (instanser) så att det går snabbt.
   const groups = new Map();
   const place = (mat, x, y, z, w, h, d) => {
@@ -406,6 +471,10 @@ export function createWorld(scene, map, cell, materials) {
       side.position.set(px + dx * cell / 2, 0, pz + dz * cell / 2);
       side.rotation.y = Math.atan2(dx, dz);
       scene.add(side);
+      const wash = shape(grimePlane, grime, side, 0, 1.2, 0.012, false);
+      wash.scale.x = 1.002;
+      const shade = shape(floorPlane, floorShade, side, 0, 0.02, 0.65, false);
+      shade.rotation.x = -Math.PI / 2;
       const choice = random();
       if (choice < 0.09) { // fönsterlucka
         block(0, 2.4, 0.03, 1.1, 1.2, 0.08, wood, side);

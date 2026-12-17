@@ -110,6 +110,11 @@ export function startStrike(root) {
   function impact(point) {
     holes.push(block(point.x, point.y, point.z, 0.06, 0.06, 0.06, holeMaterial, scene, false));
     if (holes.length > 80) scene.remove(holes.shift());
+    const dust = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffMap, color: '#c9b48c', transparent: true, depthWrite: false, opacity: 0.5 }));
+    dust.position.copy(point);
+    dust.scale.setScalar(0.12);
+    scene.add(dust);
+    effects.push({ object: dust, life: 0.55, total: 0.55, grow: 1.2, own: true });
     for (let i = 0; i < 9; i++) {
       const mesh = block(point.x, point.y, point.z, 0.035, 0.035, 0.035, new THREE.MeshBasicMaterial({ color: i < 2 ? new THREE.Color(4, 2.5, 1) : '#cdb58a' }), scene, false);
       particle(mesh, 0.3, new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(3), 6, true);
@@ -125,6 +130,10 @@ export function startStrike(root) {
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
       e.life -= dt;
+      if (e.grow) {
+        e.object.scale.addScalar(e.grow * dt);
+        e.object.material.opacity = Math.max(0, e.life / e.total) * 0.5;
+      }
       if (e.speed) {
         e.speed.y -= (e.gravity || 0) * dt;
         e.object.position.addScaledVector(e.speed, dt);
@@ -864,7 +873,7 @@ export function startStrike(root) {
       gun.visible = false;
       camera.fov = 45;
       // står i mitten av banan och tittar längs gången
-      const bx = 16.5 * CELL, bz = 19.5 * CELL;
+      const bx = 19 * CELL, bz = 22.5 * CELL;
       camera.position.set(bx + Math.sin(orbit * 0.4) * 0.15, 1.55, bz);
       camera.lookAt(bx, 1.3, bz - 10);
       hero.visible = true;
