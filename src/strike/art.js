@@ -439,7 +439,7 @@ export function createWorld(scene, map, cell, materials) {
   }
 
   // Valv över några av gångarna: [x, z, bredd i rutor, längs x?]
-  for (const [x, z, span, alongX] of [[18, 10, 2, true], [18, 19, 2, true], [14, 27, 3, true], [26, 14, 5, true], [1, 38, 5, true], [18, 29, 3, true], [19, 36, 6, true]]) {
+  for (const [x, z, span, alongX] of [[18, 10, 2, true], [18, 19, 2, true], [14, 27, 2, true], [25, 14, 4, true], [1, 38, 3, true], [18, 29, 3, true], [19, 36, 6, true]]) {
     const length = span * cell, px = (x + (alongX ? span / 2 : 0.5)) * cell, pz = (z + (alongX ? 0.5 : span / 2)) * cell;
     block(px, 3.75, pz, alongX ? length : 0.7, 0.7, alongX ? 0.7 : length, materials.walls[2], scene);
     block(px, 4.18, pz, alongX ? length : 0.9, 0.16, alongX ? 0.9 : length, stone, scene);
@@ -496,7 +496,7 @@ export function createWorld(scene, map, cell, materials) {
 
   // Linor med tygvimplar tvärs över gångarna
   const rope = material('#2a2018');
-  for (const [x, z, span, alongX] of [[18, 14, 2, true], [26, 22, 5, true], [14, 30, 3, true], [2, 33, 4, true], [1, 23, 7, true], [12, 6, 9, true]]) {
+  for (const [x, z, span, alongX] of [[18, 14, 2, true], [25, 22, 4, true], [14, 31, 2, true], [1, 32, 3, true], [1, 23, 7, true], [4, 3, 6, true]]) {
     const length = span * cell, px = (x + (alongX ? span / 2 : 0.5)) * cell, pz = (z + (alongX ? 0.5 : span / 2)) * cell;
     block(px, 4.35, pz, alongX ? length : 0.025, 0.025, alongX ? 0.025 : length, rope, scene, false);
     for (let i = 1; i < span * 3; i++) {
