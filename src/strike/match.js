@@ -311,7 +311,7 @@ export function update(match, dt) {
   } else {
     bomb.fuse -= dt;
     const near = f => Math.hypot(f.x - bomb.x, f.z - bomb.z) < 1.8;
-    const defuser = alive('defend').find(f => near(f) && (f.human ? f.use : f.seen === 0));
+    const defuser = alive('defend').find(f => near(f) && (f.human ? f.use : f.ai.target === -1));
     bomb.defuse = defuser ? bomb.defuse + dt : 0;
   }
 

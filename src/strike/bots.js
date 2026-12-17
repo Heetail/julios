@@ -6,15 +6,16 @@ const pick = (list, random) => list[Math.floor(random() * list.length)];
 const angleTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const turnDiff = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-// Vägar anfallet kan ta till varje plats, och ställen försvaret brukar hålla (rutor).
-const ROUTES = {
-  A: [[[25, 23], [29, 16]], [[16, 17], [21, 11]], [[16, 14], [22, 7]]],
-  B: [[[8, 23], [3, 15]], [[16, 15], [10, 9]], [[16, 8], [8, 2]]]
-};
+// Ställen försvaret brukar hålla (rutor), och hållen de tittar mot.
 const HOLDS = {
-  A: [[24, 6], [29, 10], [22, 7], [27, 10]],
-  B: [[2, 6], [7, 5], [8, 2], [4, 10]],
-  mid: [[16, 6], [15, 10], [22, 4]]
+  A: [[3, 15], [6, 17], [4, 19], [7, 14]],
+  B: [[13, 38], [20, 39], [16, 41], [19, 37]],
+  mid: [[19, 22], [19, 18], [21, 24]]
+};
+const ENTRIES = {
+  A: [[5, 23], [15, 23], [2, 21]],
+  B: [[19, 34], [24, 36], [10, 33]],
+  mid: [[19, 28], [26, 30], [16, 30]]
 };
 
 // ---------- Inköp ----------
@@ -43,9 +44,13 @@ export function botBuy(match, bot) {
 export function resetBot(match, bot, slot) {
   const random = match.random;
   const site = bot.team === 'attack' ? match.target : ['A', 'B', 'A', 'B', 'mid'][(slot + match.round) % 5];
-  const route = bot.team === 'attack' ? pick(ROUTES[site], random) : [pick(HOLDS[site], random)];
+  let route;
+  if (bot.team === 'attack') { // en mellanstation på vägen till bombplatsen, så att inte alla går exakt samma väg
+    const path = findPath(bot, cells(site)[Math.floor(cells(site).length / 2)]);
+    route = path.length > 6 ? [path[Math.floor(path.length * (0.3 + random() * 0.4))]] : [];
+  } else route = [pick(HOLDS[site], random)];
   bot.ai = {
-    site, route: route.map(([x, z]) => center(x, z)), step: 0, memory: null, seen: 0, target: -1, lost: 0,
+    site, route: route.map(r => Array.isArray(r) ? center(r[0], r[1]) : r), step: 0, memory: null, seen: 0, target: -1, lost: 0,
     path: [], think: 0, burst: 0, pause: 0, strafe: 0, wait: bot.team === 'attack' ? random() * 4 : 0,
     look: bot.yaw, lookTime: 0, sneak: random() < 0.25
   };
@@ -203,7 +208,7 @@ export function updateBot(match, bot, dt) {
     const near = Math.hypot(bomb.x - bot.x, bomb.z - bot.z);
     if (bot.team === 'defend') return walk(match, bot, bomb, dt, 4.6);
     if (near > 9) return walk(match, bot, bomb, dt, speed);
-    return watch(match, bot, center(16, 12), dt);
+    return watch(match, bot, center(19, 28), dt);
   }
 
   if (ai.memory) { // kolla upp det, om det inte är för långt från det man ska hålla
@@ -215,8 +220,8 @@ export function updateBot(match, bot, dt) {
   }
 
   if (bot.team === 'attack') {
-    if (ai.wait > 0) { ai.wait -= dt; return watch(match, bot, ai.route[0], dt); }
-    if (ai.step < ai.route.length) {
+    if (ai.wait > 0) { ai.wait -= dt; return watch(match, bot, ai.route[0] ?? cells(ai.site === 'mid' ? 'A' : ai.site)[0], dt); }
+    if (ai.step < ai.route.length && ai.route[ai.step]) {
       if (walk(match, bot, ai.route[ai.step], dt, speed)) {
         ai.step++;
         ai.wait = match.random() < 0.5 ? 0.5 + match.random() * 2.5 : 0; // stannar och kikar
@@ -224,7 +229,7 @@ export function updateBot(match, bot, dt) {
       return;
     }
     const spots = cells(match.target);
-    if (walk(match, bot, spots[bot.id % spots.length], dt, speed)) watch(match, bot, center(16, 5), dt);
+    if (walk(match, bot, spots[bot.id % spots.length], dt, speed)) watch(match, bot, cells('C')[2], dt);
     return;
   }
 
@@ -233,7 +238,6 @@ export function updateBot(match, bot, dt) {
     // Växlar mellan ingångarna till sin plats.
     ai.entry ??= 0;
     if (ai.lookTime <= 0) ai.entry = Math.floor(match.random() * 3);
-    const entries = { A: [[29, 14], [21, 11], [19, 10]], B: [[3, 13], [10, 10], [11, 5]], mid: [[16, 16], [16, 13], [12, 11]] };
-    watch(match, bot, center(...entries[ai.site][ai.entry]), dt);
+    watch(match, bot, center(...ENTRIES[ai.site][ai.entry]), dt);
   }
 }

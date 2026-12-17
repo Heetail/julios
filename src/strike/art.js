@@ -439,7 +439,7 @@ export function createWorld(scene, map, cell, materials) {
   }
 
   // Valv över några av gångarna: [x, z, bredd i rutor, längs x?]
-  for (const [x, z, span, alongX] of [[15, 9, 3, true], [15, 21, 3, true], [2, 13, 3, true], [28, 15, 4, true], [21, 3, 3, false], [19, 11, 3, false], [11, 1, 3, false], [9, 16, 2, false]]) {
+  for (const [x, z, span, alongX] of [[18, 10, 2, true], [18, 19, 2, true], [14, 27, 3, true], [26, 14, 5, true], [1, 38, 5, true], [18, 29, 3, true], [19, 36, 6, true]]) {
     const length = span * cell, px = (x + (alongX ? span / 2 : 0.5)) * cell, pz = (z + (alongX ? 0.5 : span / 2)) * cell;
     block(px, 3.75, pz, alongX ? length : 0.7, 0.7, alongX ? 0.7 : length, materials.walls[2], scene);
     block(px, 4.18, pz, alongX ? length : 0.9, 0.16, alongX ? 0.9 : length, stone, scene);
@@ -486,17 +486,17 @@ export function createWorld(scene, map, cell, materials) {
       }
     }
   };
-  hang(27, 5, marks.A, 2.4);
-  hang(30, 7, marks.A, 2.4);
-  hang(2, 7, marks.B, 2.4);
-  hang(5, 4, marks.B, 2.4);
-  for (const [cx, cz, text] of [[16, 1, 'CT'], [16, 25, 'T'], [10, 1, 'MARKNAD'], [16, 17, 'MITTEN'], [25, 23, 'RAMPEN'], [30, 17, 'PALATSET'], [3, 18, 'LÄGENHETER'], [22, 12, 'TILL A'], [10, 11, 'TILL B']]) {
+  hang(3, 18, marks.A, 2.4);
+  hang(8, 15, marks.A, 2.4);
+  hang(14, 40, marks.B, 2.4);
+  hang(22, 38, marks.B, 2.4);
+  for (const [cx, cz, text] of [[15, 1, 'CT'], [15, 47, 'T'], [19, 20, 'KANALEN'], [19, 28, 'MITTEN'], [15, 27, 'FICKAN'], [4, 23, 'TILL A'], [22, 33, 'TILL B'], [28, 20, 'HÖGER'], [3, 40, 'VÄNSTER'], [10, 5, 'GÅRDEN']]) {
     hang(cx, cz, sign(text.padEnd(3, ' '), '#3d2a18'), 2.6);
   }
 
   // Linor med tygvimplar tvärs över gångarna
   const rope = material('#2a2018');
-  for (const [x, z, span, alongX] of [[14, 13, 5, true], [14, 18, 5, true], [2, 16, 3, true], [28, 19, 4, true], [6, 22, 3, false], [23, 3, 3, false]]) {
+  for (const [x, z, span, alongX] of [[18, 14, 2, true], [26, 22, 5, true], [14, 30, 3, true], [2, 33, 4, true], [1, 23, 7, true], [12, 6, 9, true]]) {
     const length = span * cell, px = (x + (alongX ? span / 2 : 0.5)) * cell, pz = (z + (alongX ? 0.5 : span / 2)) * cell;
     block(px, 4.35, pz, alongX ? length : 0.025, 0.025, alongX ? 0.025 : length, rope, scene, false);
     for (let i = 1; i < span * 3; i++) {
